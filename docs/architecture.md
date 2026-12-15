@@ -57,11 +57,13 @@ So `src/engine`:
 - draws randomness only from `Rng` (`src/engine/rng.ts`), whose state is part of the world state;
 - never reads the clock, the DOM or the process (`Math.random`, `Date`, `performance`, `window`,
   `document`, `process` are banned by ESLint and by the purity scan in `tests/conventions.test.ts`);
-- uses its own polynomial trigonometry instead of the `Math` transcendental functions (M1);
+- uses its own polynomial trigonometry instead of the `Math` transcendental functions
+  (`src/engine/math.ts`);
 - advances with a fixed timestep.
 
-`tests/engine/rng.test.ts` pins the first outputs of the generator as golden values; the M1
-replay test pins the hash of a whole match, so a platform difference turns CI red.
+`tests/engine/rng.test.ts` pins the first outputs of the generator as golden values;
+`tests/engine/replay.test.ts` pins the final hash of a whole random match, so a platform
+difference turns CI red. Every engine module is described in [features/engine.md](features/engine.md).
 
 ## Module map
 

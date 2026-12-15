@@ -54,6 +54,8 @@ export default defineConfig(
     rules: {
       '@typescript-eslint/restrict-template-expressions': ['error', { allowNumber: true }],
       '@typescript-eslint/consistent-type-imports': 'error',
+      // Conflicts with no-non-null-assertion (strict): an explicit `as T` is preferred to `!`.
+      '@typescript-eslint/non-nullable-type-assertion-style': 'off',
       eqeqeq: 'error',
       'no-console': 'off',
     },
@@ -85,7 +87,8 @@ export default defineConfig(
         },
       ],
       'jsdoc/require-description': ['error', { contexts: ['any'] }],
-      'jsdoc/require-param': 'error',
+      'jsdoc/require-param': ['error', { checkDestructured: false }],
+      'jsdoc/check-param-names': ['error', { checkDestructured: false }],
       'jsdoc/require-returns': ['error', { checkGetters: false }],
       'jsdoc/require-hyphen-before-param-description': 'error',
       'jsdoc/tag-lines': ['error', 'any', { startLines: 1 }],

@@ -25,10 +25,11 @@ owner says so.
 
 ## Status
 
-| Date       | State                                                                                                                                                                             |
-| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 2026-12-15 | Public repo `chri-loco/neuro-tanks` created (topics set, Pages from Actions), empty `chore: initial commit` on `main`. Node 26.15 LTS + pnpm 12.29 (store `D:\Cache\pnpm\store`). |
-| 2026-12-15 | **M0 scaffolding** done on `feature/m0-scaffolding`: configs, conventions test, RNG, placeholder page, CI + Pages, CLAUDE.md, hooks and skills, docs. Next: M1 engine.            |
+| Date       | State                                                                                                                                                                                                          |
+| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-15 | Public repo `chri-loco/neuro-tanks` created (topics set, Pages from Actions), empty `chore: initial commit` on `main`. Node 26.15 LTS + pnpm 12.29 (store `D:\Cache\pnpm\store`).                              |
+| 2026-12-15 | **M0 scaffolding** done on `feature/m0-scaffolding`: configs, conventions test, RNG, placeholder page, CI + Pages, CLAUDE.md, hooks and skills, docs. Next: M1 engine.                                         |
+| 2026-12-15 | **M1 engine** done on `feature/m1-engine`: deterministic simulation, friendly fire, simultaneous hits, replays with a pinned hash; ~290k ticks/s per core (150k with 8 rays per tank). Next: M2 playable game. |
 
 ## Toolchain decisions
 
@@ -156,3 +157,4 @@ uber-research/deep-neuroevolution (simple GA).
 | 2026-12-15 | Working mode                    | No Claude Code plan mode (it asks approval for every command); the plan lives in this file. No code until the owner says go.                                                                                                                                                 |
 | 2026-12-15 | Rust?                           | Rust (installed, 1.100) could run the engine as WebAssembly. Default chosen (no answer needed to start): TypeScript first; after M3, if measured sims/s make training too slow, add a Rust/WASM engine milestone with the TS engine as reference and an identical-hash test. |
 | 2026-12-15 | Go-ahead                        | Owner said "iniziamo": M0 started, continuous mode through M5.                                                                                                                                                                                                               |
+| 2026-12-15 | Engine speed vs Rust            | Measured ~290k ticks/s per core: a generation is estimated at 1–2 s on 4 cores, so no Rust/WASM milestone for now; re-measured in M3 with real sensors.                                                                                                                      |
