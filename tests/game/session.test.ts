@@ -124,6 +124,22 @@ describe('roster', () => {
         ),
       ),
     ).toBe('2 × Rover');
+    expect(roster(LEVELS[1] as Level, 'hard')).toBe('2 × Neuro (Neural · Hard)');
+  });
+});
+
+describe('Session: neural enemies', () => {
+  it('puts the chosen network on the neuro chassis for every enemy', () => {
+    const { session, input } = setup();
+    expect(session.opponents).toBe('rules');
+    session.menu = { ...session.menu, opponents: 2 };
+    expect(session.opponents).toBe('medium');
+    run(session, input, 1, 'confirm');
+    const enemies = (session.world?.tanks ?? []).filter((tank) => tank.id !== 0);
+    expect(enemies.length).toBeGreaterThan(0);
+    expect(enemies.every((tank) => tank.kind === 'neuro')).toBe(true);
+    run(session, input, BRIEFING_TICKS + 120);
+    expect(session.world?.tick).toBeGreaterThan(0);
   });
 });
 

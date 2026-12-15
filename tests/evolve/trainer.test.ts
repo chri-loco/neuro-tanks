@@ -75,13 +75,20 @@ function timeless(record: GenerationRecord): GenerationRecord {
 }
 
 describe('validationSpecs', () => {
-  it('plays every validation level against the Warden with fixed seeds', () => {
-    expect(validationSpecs([DUEL, VALID], 2, 600)).toEqual([
-      { levelId: 'duel', opponent: 'warden', seed: VALIDATION_SEED, maxTicks: 600 },
-      { levelId: 'duel', opponent: 'warden', seed: VALIDATION_SEED + 1, maxTicks: 600 },
-      { levelId: 'valid', opponent: 'warden', seed: VALIDATION_SEED, maxTicks: 600 },
-      { levelId: 'valid', opponent: 'warden', seed: VALIDATION_SEED + 1, maxTicks: 600 },
+  it('plays every validation level against every rule-bot tier with fixed seeds', () => {
+    const specs = validationSpecs([DUEL, VALID], 2, 600);
+    expect(specs).toHaveLength(2 * 4 * 2);
+    expect(specs.slice(0, 3)).toEqual([
+      { levelId: 'duel', opponent: 'sentry', seed: VALIDATION_SEED, maxTicks: 600 },
+      { levelId: 'duel', opponent: 'sentry', seed: VALIDATION_SEED + 1, maxTicks: 600 },
+      { levelId: 'duel', opponent: 'rover', seed: VALIDATION_SEED, maxTicks: 600 },
     ]);
+    expect(specs.at(-1)).toEqual({
+      levelId: 'valid',
+      opponent: 'warden',
+      seed: VALIDATION_SEED + 1,
+      maxTicks: 600,
+    });
   });
 });
 

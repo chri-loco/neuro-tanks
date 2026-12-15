@@ -38,7 +38,7 @@ import {
 import type { BestRecord, GenerationRecord, RunPaths } from './checkpoint.ts';
 import { networkShape, sameConfig } from './config.ts';
 import type { TrainConfig } from './config.ts';
-import { drawScenarios, readyToAdvance, stagesFor } from './curriculum.ts';
+import { drawScenarios, readyToAdvance, RULE_TIERS, stagesFor } from './curriculum.ts';
 import type { Stage } from './curriculum.ts';
 import { fitness, tally } from './fitness.ts';
 import { nextGeneration, rank } from './ga.ts';
@@ -85,7 +85,9 @@ export interface TrainSummary {
 }
 
 /**
- * The fixed validation scenarios: every validation level, `seeds` seeds each, against the Warden.
+ * The fixed validation scenarios: every validation level against every rule-bot tier
+ * ({@link RULE_TIERS}, the same mix as the test levels), `seeds` seeds each. Against the Warden
+ * alone, validation picked champions that had forgotten how to beat the weaker bots.
  *
  * @param levels - Validation levels.
  * @param seeds - Seeds per level.
@@ -98,12 +100,14 @@ export function validationSpecs(
   maxTicks: number,
 ): ScenarioSpec[] {
   return levels.flatMap((level) =>
-    Array.from({ length: seeds }, (_, i) => ({
-      levelId: level.id,
-      opponent: 'warden' as const,
-      seed: VALIDATION_SEED + i,
-      maxTicks,
-    })),
+    RULE_TIERS.flatMap((opponent) =>
+      Array.from({ length: seeds }, (_, i) => ({
+        levelId: level.id,
+        opponent,
+        seed: VALIDATION_SEED + i,
+        maxTicks,
+      })),
+    ),
   );
 }
 
@@ -223,13 +227,20 @@ export async function train(config: TrainConfig, deps: TrainDeps): Promise<Train
   while (generation < config.generations) {
     const start = deps.now();
     const current = stages[stage] as Stage;
-    const specs = drawScenarios(current, deps.train, config.matches, config.maxTicks, rng);
+    const specs = drawScenarios(
+      current,
+      deps.train,
+      config.matches,
+      config.maxTicks,
+      rng,
+      config.rehearsal,
+    );
     const stats = await evaluator.evaluate(
       shape,
       population.map((weights) => ({ weights, specs })),
       config.disabled,
     );
-    const scores = stats.map(fitness);
+    const scores = stats.map((matches) => fitness(matches, config.fitness));
     const order = rank(scores);
     const winRates = stats.map((matches) => tally(matches).wins / matches.length);
     const elites = order.slice(0, Math.max(1, Math.min(config.ga.elites, order.length)));
@@ -251,7 +262,7 @@ export async function train(config: TrainConfig, deps: TrainDeps): Promise<Train
       );
       const matches = played as NonNullable<typeof played>;
       const result = tally(matches);
-      validationScore = fitness(matches);
+      validationScore = fitness(matches, config.fitness);
       validationWinRate = result.wins / matches.length;
       validationTicks = result.ticks;
       if (best === null || validationScore > best.validation) {

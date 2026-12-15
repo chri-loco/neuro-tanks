@@ -130,6 +130,11 @@ export interface TraceOptions {
   readonly maxBounces?: number;
   /** Total path length (default 1600 units). */
   readonly maxDistance?: number;
+  /**
+   * Let the path pass through every tank of other teams, as if the shot missed them all: the
+   * result then says where a miss would end (an ally, the shooter, or nothing).
+   */
+  readonly throughOpponents?: boolean;
 }
 
 /** Default path length of a traced shot. */
@@ -144,6 +149,7 @@ const TRACE_DISTANCE = 1600;
  * @param dx - Unit direction X.
  * @param dy - Unit direction Y.
  * @param segment - Segment length.
+ * @param onlyTeam - Consider only tanks of this team, or every tank with `null`.
  * @returns The tank and the distance along the segment, or `null`.
  */
 function firstTankOnSegment(
@@ -153,11 +159,12 @@ function firstTankOnSegment(
   dx: number,
   dy: number,
   segment: number,
+  onlyTeam: number | null,
 ): { tank: Tank; at: number } | null {
   const radius = TANK_RADIUS + BULLET_RADIUS;
   let best: { tank: Tank; at: number } | null = null;
   for (const tank of world.tanks) {
-    if (!tank.alive) {
+    if (!tank.alive || (onlyTeam !== null && tank.team !== onlyTeam)) {
       continue;
     }
     const fx = tank.x - px;
@@ -180,7 +187,7 @@ function firstTankOnSegment(
  *
  * @param world - The world.
  * @param shooter - The tank that would fire.
- * @param options - Angle, bounces and length overrides.
+ * @param options - Angle, bounces and length overrides; `throughOpponents` to trace a miss.
  * @returns The first tank hit (enemy, ally or the shooter itself) and the path's points.
  */
 export function traceShot(world: World, shooter: Tank, options: TraceOptions = {}): ShotTrace {
@@ -195,7 +202,15 @@ export function traceShot(world: World, shooter: Tank, options: TraceOptions = {
   for (let bounce = 0; bounce <= maxBounces; bounce++) {
     const ray = castRay(world, x, y, dirX, dirY, remaining);
     const segment = ray.hit ? Math.max(0, ray.distance - BULLET_RADIUS) : ray.distance;
-    const found = firstTankOnSegment(world, x, y, dirX, dirY, segment);
+    const found = firstTankOnSegment(
+      world,
+      x,
+      y,
+      dirX,
+      dirY,
+      segment,
+      options.throughOpponents === true ? shooter.team : null,
+    );
     if (found !== null) {
       points.push({ x: x + dirX * found.at, y: y + dirY * found.at });
       const { tank } = found;

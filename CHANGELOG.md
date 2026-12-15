@@ -7,6 +7,32 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 
 ### Added
 
+- M4 evaluation: `pnpm eval` measures the champions of three training seeds on 9 unseen test arenas
+  (4 rule-bot tiers × 50 seeds = 1 800 matches each) with Wilson intervals, against idle, random
+  and Warden baselines in the same role, and the ablations of the study
+  (`evals/results/main.json`, `ablations.json`); `src/evolve/evaluation.ts` and `stats.ts`.
+- The training study as data (`src/evolve/experiments.ts`): 3 main runs and 12 ablation groups
+  × 3 seeds, run by `pnpm experiments` locally or by `.github/workflows/study.yml` on free GitHub
+  Actions runners (one job per run, about 13 minutes for all 39).
+- `pnpm difficulties`: Easy, Medium and Hard networks picked on validation from the main runs'
+  snapshots, measured on test and in a network-vs-network round robin
+  (`evals/results/difficulties.json`, `genomes/*.json`); `pnpm bench` measures ticks per second
+  (`evals/results/throughput.json`).
+- In the game, the menu's **Enemies** entry swaps the rule bots for the evolved networks at three
+  difficulties (`src/game/opponents.ts`).
+- A 33rd sensor, `traceMiss`: whether a shot at the opponent would end on an ally or the shooter if
+  it missed (`traceShot` with `throughOpponents`).
+- Curriculum rehearsal: from the Rover on, half of the matches against an earlier stage's bot
+  (`--no-rehearsal` to turn it off).
+- 8 more training duels, 4 more 3-network training team levels; validation grows to 8 arenas and the
+  test set is a fresh one of 9 arenas.
+
+### Changed
+
+- Validation plays every rule-bot tier, not the Warden alone.
+- A friendly kill costs −1.5 in the fitness (was −0.75); fitness weights are part of the run
+  configuration.
+
 - M3 neuroevolution: honest sensors for networks (`src/ai/sensors.ts`, 32 named inputs in seven
   groups: wall rays, self, opponent in line of sight with a fading memory, bounce-aware shot trace,
   ally, incoming bullet, mines; a test proves nothing leaks through walls), a deterministic MLP

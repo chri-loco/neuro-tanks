@@ -11,8 +11,10 @@
  * - `opponent` (6): the nearest opponent **in line of sight**, or else the last one seen while the
  *   memory lasts ({@link MEMORY_TICKS}): visible flag, freshness, relative position, and the
  *   turret's error toward it (sin, cos). All zero when nothing is known: no wall-hack.
- * - `aim` (3): the engine's trace of a shot fired now (bounces included) reaches an opponent the
- *   network may know about (visible, or near the remembered spot), an ally, or itself.
+ * - `aim` (4): the engine's trace of a shot fired now (bounces included) reaches an opponent the
+ *   network may know about (visible, or near the remembered spot), an ally, or itself; and
+ *   whether the same shot, if it missed every opponent, would end on an ally or on itself
+ *   (`traceMiss`: honest, as it ignores opponents and depends only on walls and allies).
  * - `ally` (3): nearest living ally, relative position (allies always know each other).
  * - `threat` (5): the most urgent bullet on course to hit (straight path): urgency, relative
  *   position, direction.
@@ -80,7 +82,10 @@ export const SENSORS: readonly SensorSpec[] = [
     'aimErrorSin',
     'aimErrorCos',
   ].map((name) => ({ name, group: 'opponent' as const })),
-  ...['traceOpponent', 'traceAlly', 'traceSelf'].map((name) => ({ name, group: 'aim' as const })),
+  ...['traceOpponent', 'traceAlly', 'traceSelf', 'traceMiss'].map((name) => ({
+    name,
+    group: 'aim' as const,
+  })),
   ...['allyPresent', 'allyDx', 'allyDy'].map((name) => ({ name, group: 'ally' as const })),
   ...['threatUrgency', 'threatDx', 'threatDy', 'threatDirX', 'threatDirY'].map((name) => ({
     name,
@@ -186,7 +191,14 @@ export class Senses {
     }
     out[i + 1] = Number(trace.target === 'ally');
     out[i + 2] = Number(trace.target === 'self');
-    i += 3;
+    // A miss changes the outcome only when an opponent is first on the path: otherwise the path
+    // through opponents is the same one, already traced.
+    const miss =
+      trace.target === 'enemy'
+        ? traceShot(world, tank, { throughOpponents: true }).target
+        : trace.target;
+    out[i + 3] = Number(miss === 'ally' || miss === 'self');
+    i += 4;
 
     let nearest: Tank | null = null;
     let best = Infinity;

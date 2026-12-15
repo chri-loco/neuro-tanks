@@ -85,7 +85,7 @@ function aimUntil(world: World, shooter: Tank, target: 'enemy' | 'ally' | 'self'
 
 describe('sensor schema', () => {
   it('names every input once and keeps each group contiguous, in group order', () => {
-    expect(SENSOR_COUNT).toBe(32);
+    expect(SENSOR_COUNT).toBe(33);
     expect(new Set(SENSORS.map((spec) => spec.name)).size).toBe(SENSOR_COUNT);
     const order = SENSORS.map((spec) => spec.group).filter((g, i, all) => all[i - 1] !== g);
     expect(order).toEqual([...SENSOR_GROUPS]);
@@ -192,12 +192,30 @@ describe('Senses', () => {
     const allyShot = read(world, 1);
     expect(value(allyShot, 'traceAlly')).toBe(1);
     expect(value(allyShot, 'traceSelf')).toBe(0);
+    expect(value(allyShot, 'traceMiss')).toBe(1);
 
     const lone = makeWorld(OPEN);
     const self = place(lone, 0, 60, 60, PI);
     place(lone, 1, 420, 260);
     aimUntil(lone, self, 'self');
     expect(value(read(lone, 0), 'traceSelf')).toBe(1);
+  });
+
+  it('flags a shot at the opponent that would end on an ally if it missed', () => {
+    const world = makeWorld(['############', '#..........#', '#P...E...E.#', '############']);
+    place(world, 1, 100, 100);
+    place(world, 0, 220, 100);
+    place(world, 2, 380, 100, PI);
+    const inputs = read(world, 2);
+    expect(value(inputs, 'traceOpponent')).toBe(1);
+    expect(value(inputs, 'traceAlly')).toBe(0);
+    expect(value(inputs, 'traceMiss')).toBe(1);
+
+    // Turned toward the open floor: the opponent is not on the path, nothing to miss.
+    place(world, 2, 380, 100, PI / 2);
+    expect(value(read(world, 2), 'traceMiss')).toBe(
+      Number(traceShot(world, tank(world, 2)).target !== 'none'),
+    );
   });
 
   it('points at the nearest ally', () => {

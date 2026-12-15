@@ -6,6 +6,7 @@ import { neuralPolicy, rulePolicy } from '../../src/ai/policy.ts';
 import {
   evaluateWeights,
   indexLevels,
+  playDuel,
   playScenario,
   resolveScenario,
 } from '../../src/evolve/harness.ts';
@@ -103,5 +104,14 @@ describe('scenario specs', () => {
     expect(evaluateWeights(DEFAULT_SHAPE, weights, specs, index, [])).toEqual(first);
     const blind = evaluateWeights(DEFAULT_SHAPE, weights, specs, index, ['rays', 'opponent']);
     expect(blind).toHaveLength(3);
+  });
+});
+
+describe('playDuel', () => {
+  it('pits two policies on the neuro chassis and reports for the first one', () => {
+    const level = makeLevel(OPEN, ['neuro']);
+    expect(playDuel(rulePolicy('warden'), rulePolicy('idle'), level, 1, 3000)).toBe('win');
+    expect(playDuel(rulePolicy('idle'), rulePolicy('warden'), level, 1, 3000)).toBe('loss');
+    expect(playDuel(STILL, rulePolicy('idle'), level, 1, 30)).toBe('draw');
   });
 });
