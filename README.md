@@ -16,6 +16,11 @@ enemies are either hand-written rule bots or networks that were never programmed
 generation after generation, by fighting rule bots that stand in for the player, on levels of
 growing difficulty. Their win rate is then measured on levels they never saw in training.
 
+The demo plays a 12-level campaign against the rule bots, in four tiers: a fixed **Sentry**, a
+patrolling **Rover**, a dodging **Lancer** and a **Warden** that banks shots off walls and lays
+mines. Like the networks, they only know what they can see, and they hold fire when an ally is in
+the way. Controls: WASD to drive, the mouse to aim, click to fire, Space for a mine, P to pause.
+
 | Problem                             | What neuro-tanks does                                                                                        |
 | ----------------------------------- | ------------------------------------------------------------------------------------------------------------ |
 | Game AI is usually scripted by hand | Enemies are MLPs whose weights are evolved (tournament selection, elitism, crossover, gaussian mutation)     |
@@ -45,6 +50,8 @@ src/game     Canvas renderer, input, HUD        → imports engine, ai (browser 
 ```
 
 Layers, determinism and the module map: [docs/architecture.md](docs/architecture.md).
+The game: [docs/features/game.md](docs/features/game.md). The rule bots:
+[docs/features/rule-bots.md](docs/features/rule-bots.md).
 Tooling, quality gates and CI: [docs/development.md](docs/development.md).
 Decisions and what didn't work: [docs/design-decisions.md](docs/design-decisions.md).
 

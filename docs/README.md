@@ -14,9 +14,11 @@ quickstart; these pages explain the logic.
 
 ## Features
 
-| Page                                     | Milestone                                                                                                                                                          |
-| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| [features/engine.md](features/engine.md) | M1: deterministic simulation, tiles, chassis, bouncing bullets, mines, friendly fire, simultaneous hits, levels as JSON, state hash, replays, rays and shot traces |
+| Page                                           | Milestone                                                                                                                                                                               |
+| ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [features/engine.md](features/engine.md)       | M1: deterministic simulation, tiles, chassis, bouncing bullets, mines, friendly fire, simultaneous hits, levels as JSON, state hash, replays, rays and shot traces                      |
+| [features/rule-bots.md](features/rule-bots.md) | M2: rule bots in four tiers (sentry, rover, lancer, warden) and the idle/random baselines; honest perception, path fields, aiming, bank shots, dodging, mines, friendly-fire discipline |
+| [features/game.md](features/game.md)           | M2: the browser game: controls, session flow, the 12-level campaign, procedural rendering, HUD, effects, fixed-step loop                                                                |
 
 ## Rule
 
