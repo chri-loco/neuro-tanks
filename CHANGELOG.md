@@ -5,6 +5,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 
 ## [Unreleased]
 
+### Fixed
+
+- Demo mode: the rule bot kept driving the player's tank after returning to the menu. Reaching
+  the menu now ends the demo (`Session` drops its pilot), Q leaves the demo from any screen, and
+  the briefing and HUD say when a rule bot is driving. README GIF re-recorded with the notice.
+
 ### Added
 
 - M5 README and demo: the README headline and results come from `evals/results/*.json`, and

@@ -25,6 +25,8 @@ export interface HudInfo {
   readonly name: string;
   /** Lives left, the current one included. */
   readonly lives: number;
+  /** Whether a rule bot drives the player's tank (the demo); the controls hint says so. */
+  readonly demo?: boolean;
 }
 
 /** A line of overlay text and its colour. */
@@ -85,8 +87,13 @@ export function drawHud(ctx: CanvasRenderingContext2D, world: World, info: HudIn
   const loaded = 1 - player.fireCooldown / player.spec.fireCooldown;
   ctx.fillRect(360, y - 5, 80 * loaded, 10);
   ctx.textAlign = 'right';
-  ctx.fillStyle = PALETTE.muted;
-  ctx.fillText('WASD move · mouse aim · click fire · space mine · P pause', CANVAS_WIDTH - 12, y);
+  if (info.demo === true) {
+    ctx.fillStyle = PALETTE.accent;
+    ctx.fillText('DEMO · a rule bot drives your tank · Q menu, then play', CANVAS_WIDTH - 12, y);
+  } else {
+    ctx.fillStyle = PALETTE.muted;
+    ctx.fillText('WASD move · mouse aim · click fire · space mine · P pause', CANVAS_WIDTH - 12, y);
+  }
 }
 
 /**
