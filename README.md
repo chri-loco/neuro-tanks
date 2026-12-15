@@ -123,6 +123,7 @@ The game: [docs/features/game.md](docs/features/game.md). The rule bots:
 [docs/features/demo-gif.md](docs/features/demo-gif.md).
 Tooling, quality gates and CI: [docs/development.md](docs/development.md).
 Decisions and what didn't work: [docs/design-decisions.md](docs/design-decisions.md).
+The other projects: [chri-loco.github.io](https://chri-loco.github.io/).
 
 ## License
 
