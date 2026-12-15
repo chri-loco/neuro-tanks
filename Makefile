@@ -1,0 +1,40 @@
+.PHONY: help install dev build preview test lint format typecheck depcruise
+
+help:  ## List targets
+	@echo "install     install dependencies with pnpm (store on D:)"
+	@echo "dev         game on http://localhost:5173 (Vite, hot reload)"
+	@echo "build       production build of the game in dist/"
+	@echo "preview     serve dist/ locally"
+	@echo "test        typecheck + lint + layer rules + tests with 100% coverage + build (what CI runs)"
+	@echo "lint        ESLint (strict-type-checked, TSDoc) + Prettier check"
+	@echo "format      Prettier write + ESLint fix"
+	@echo "typecheck   tsc strict"
+	@echo "depcruise   layer import rules"
+
+install:
+	pnpm install
+
+dev:
+	pnpm dev
+
+build:
+	pnpm build
+
+preview: build
+	pnpm preview
+
+test:
+	pnpm check
+	pnpm build
+
+lint:
+	pnpm lint
+
+format:
+	pnpm format
+
+typecheck:
+	pnpm typecheck
+
+depcruise:
+	pnpm depcruise

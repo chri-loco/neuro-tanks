@@ -1,0 +1,7 @@
+pnpm-lock.yaml
+dist/
+coverage/
+data/
+.cache/
+evals/results/
+genomes/

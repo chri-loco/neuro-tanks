@@ -1,0 +1,158 @@
+# Plan and discussion log
+
+Living document: the plan of record for neuro-tanks and a dated log of what was agreed in
+conversation. When something here changes, the log says when and why. Code starts only when the
+owner says so.
+
+## The project in plain words
+
+- A browser game: you drive a tank seen from above, in an arena split into rooms by walls.
+  WASD moves, the mouse aims, click fires, space drops a mine. Destroy every enemy tank to clear the
+  level; 10+ original levels in sequence.
+- Bullets bounce off walls a limited number of times (bank shots, and you can hit yourself). Mines
+  explode after a timer or when a tank comes close.
+- **The player is always the human.** The **enemies** are tanks driven either by hand-written rules
+  (4 skill tiers) or by small neural networks.
+- The neural enemies are not programmed: they are **evolved**. During training (headless, fast, on
+  the CPU) a population of networks fights a **rule bot that stands in for the human player**; the
+  best networks are bred and mutated, generation after generation, against stand-ins of increasing
+  skill (curriculum). In the game, the human takes the stand-in's place.
+- **Enemies are a team, and friendly fire is on**: a bullet or a mine hurts anyone, allies included.
+  The networks must learn to kill the player and not their teammates (see "Friendly fire" below).
+- In the game you pick the neural difficulty: networks from early, middle and late generations.
+- What the project measures: the evolved enemies' win rate against the rule bots, on levels never
+  seen in training, with confidence intervals, several seeds and stated limits.
+
+## Status
+
+| Date       | State                                                                                                                                                                             |
+| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-15 | Public repo `chri-loco/neuro-tanks` created (topics set, Pages from Actions), empty `chore: initial commit` on `main`. Node 26.15 LTS + pnpm 12.29 (store `D:\Cache\pnpm\store`). |
+| 2026-12-15 | **M0 scaffolding** done on `feature/m0-scaffolding`: configs, conventions test, RNG, placeholder page, CI + Pages, CLAUDE.md, hooks and skills, docs. Next: M1 engine.            |
+
+## Toolchain decisions
+
+- TypeScript **6.0.x**, not 7 (native port): typescript-eslint supports `<6.1`, and the conventions
+  test uses the TS compiler API.
+- Node runs `.ts` directly (native type stripping): `erasableSyntaxOnly`, `allowImportingTsExtensions`,
+  `noEmit`, imports with `.ts` extension. No tsx/ts-node. Vite builds the browser bundle.
+- `eslint-plugin-tsdoc` dropped (it pins an old typescript-eslint); TSDoc is enforced by
+  eslint-plugin-jsdoc `flat/recommended-typescript-error` + `require-jsdoc` on functions, methods,
+  classes, const arrows, interfaces and types (`publicOnly: false`) + hyphen before param descriptions.
+- Node 26 LTS (24.14 was below eslint-plugin-jsdoc's minimum); corepack installed from npm (Node 26
+  no longer bundles it).
+
+## Repo layout
+
+`src/{engine,ai,evolve,game}`, `scripts/{train,eval,check-readme}.ts`, `tests/` mirror
+(`src/engine/x.ts → tests/engine/x.test.ts`), `levels/{train,validation,test}/*.json`, `genomes/*.json`,
+`evals/results/*.json`, `docs/`; `data/` and `.cache/` gitignored. Config: `tsconfig.json`,
+`vite.config.ts` (`base: './'`), `vitest.config.ts` (v8 coverage, thresholds 100 on `src` + `scripts`),
+`eslint.config.js`, `.prettierrc.json`, `.dependency-cruiser.cjs`, `Makefile`, `.github/workflows/ci.yml`.
+
+## Rules enforced by tests (`tests/conventions.test.ts` and friends)
+
+1. dependency-cruiser, zero violations: engine imports only engine; ai → engine; evolve → engine, ai,
+   Node; game → engine, ai, JSON data (no Node builtins, no evolve); scripts never import game; no cycles.
+2. Test mirror for every `src/**/*.ts` and `scripts/*.ts`.
+3. Every module path mentioned in `docs/**/*.md`.
+4. Engine purity: no `Math.random`, `Date`, `performance`, `window`, `document`, `process`; trig only
+   through the engine's own deterministic math (also ESLint `no-restricted-*` on `src/engine/**`).
+5. TSDoc on every function, class and method (TS compiler API walk; ESLint does the same in CI).
+6. Determinism: same seed + same inputs → same state hash, plus a pinned golden hash so Windows and
+   Linux CI must agree.
+
+- Only allowed coverage exclusion: `/* v8 ignore next */` on `if (import.meta.main)` / worker entry lines.
+
+## Milestones
+
+One `feature/m<n>-<slug>` branch each, one Conventional Commit, `merge --no-ff`, push `main`,
+`gh run watch` until green.
+
+- **M0 scaffolding**: configs above, `index.html` + placeholder `src/game/main.ts` (canvas title),
+  `src/engine/rng.ts` (seeded RNG), CLAUDE.md, `.claude/settings.json` (Node hooks: ESLint on the
+  edited `.ts`, Vitest at the end of a turn when code changed), skills `finish` and `uat` adapted to
+  pnpm, docs, CHANGELOG, CI (lint, typecheck, depcruise, tests with coverage, build) and a Pages
+  deploy job on `main`.
+- **M1 engine**: tile arena (wall / ditch that blocks tanks only / crate destroyed by mines), circle
+  tanks with **teams**, world-frame movement + turret turn rate, bullets with bounces and a max
+  bounce count, bullet–bullet and bullet–mine hits, mines (arming, proximity, timer, chained blasts,
+  crates). **Friendly fire on**: bullets and blasts hit every tank, allies and the shooter included;
+  every kill records killer, victim and teams. Hits resolved simultaneously within a tick. Fixed
+  60 Hz tick, seeded RNG in the state, FNV-1a state hash, levels as JSON, replay (seed + action log).
+- **M2 playable game**: Canvas renderer (own look: dark navy floor, cyan walls, amber player; no
+  names or colours from existing games), WASD / mouse / click / space / pause, HUD, menu, 10+
+  original levels, rule bots in 4 tiers (Sentry, Rover, Lancer, Warden: static → patrol → dodge +
+  bank shots → + mines). **Rule bots hold fire when their shot trace would hit an ally.**
+- **M3 neuroevolution**: grouped sensors (rays, opponent, allies, aim trace with bounces, incoming
+  bullets, mines, cooldowns), MLP, GA (tournament, elitism, neuron-wise crossover, gaussian
+  mutation), fitness from headless matches vs rule bots, curriculum (1v1 tiers 1→4, then team
+  stages), `worker_threads` pool on all cores, resumable checkpoints in `data/runs/<run>/`,
+  per-generation progress + ETA, runs in the background.
+- **M4 eval**: win rate on `levels/test` only, Wilson 95% CI, ≥ 3 training seeds, baselines (idle,
+  random, Warden in the same role), fitness curve, ablations, sims/s per core, **friendly kills per
+  match** → `evals/results/*.json`; in-game neural enemies at 3 difficulties (champions from
+  different generations) with a cross-play matrix.
+- **M5 README + demo**: headline with measured numbers, demo link, GIF (Playwright frames + pure-JS
+  GIF encoder), `scripts/check-readme.ts` in tests and CI, limits stated.
+
+If training turns out slower than the estimate (~5 s per generation on 4 cores for 64 genomes × 8
+matches), the owner is told at once with a measured number and an honest ETA.
+
+## Friendly fire (agreed 2026-12-15)
+
+Friendly fire stays on, and the networks must learn to avoid it.
+
+- **Engine (M1)**: no team filter on hits; kill events carry killer and victim teams, so friendly
+  kills and self-kills are countable.
+- **Sensors (M3)**: nearest ally(ies) relative position; the aim trace (simulated shot with bounces)
+  reports whether the shot would hit the player, an ally or the shooter itself.
+- **Training (M3)**: the last curriculum stages put the network on a team (allies = rule bots or
+  copies of itself) against the stand-in player, like the real levels.
+- **Fitness (M3)**: killing an ally costs almost as much as dying; a self-kill counts as dying.
+- **Measure (M4)**: friendly kills per match, with and without the team stages (ablation), next to
+  the win rate.
+- **Rule bots (M2)**: also check their shot trace for allies, so the classic enemies do not wipe each
+  other out either.
+
+## Ideas adopted from similar repos (research 2026-12-15)
+
+Sources: Quarkgluonmixture/evoshooter-arena (TS, deterministic sim, neuroevolution, Vite, workers),
+Mosab246/NeuroDrive-Lab (RL vs NEAT, unseen tracks, seeds), hardmaru/slimevolleygym (GA vs a fixed
+baseline, self-play), victorqribeiro/aimAndShoot (browser neuroevolution shooter),
+uber-research/deep-neuroevolution (simple GA).
+
+1. **Train / validation / test levels**: the champion is picked on validation, the win rate is
+   measured only on test. (NeuroDrive)
+2. **Simultaneous resolution per tick** (no first-mover edge from tank order) + a **fairness test**:
+   the same bot in both roles on a mirrored level → win share within 33–67% over seeds. (evoshooter)
+3. **"Environment rewards competence" tests**: Warden beats Sentry, a shooter beats an idle bot, idle
+   never wins; bot-vs-bot matches stay bit-identical when only network code changes. (evoshooter)
+4. **Sensor schema**: every input index named, grouped and tagged; the opponent's position only with
+   line of sight, plus a last-seen memory that fades (no seeing through walls); a leak test moves the
+   hidden opponent behind a wall and asserts the opponent inputs do not change. (evoshooter)
+5. **GA defaults that keep heredity**: small σ (≈ 0.05–0.1) with a low per-gene rate, neuron-wise
+   crossover, elites kept; curves show population mean and champion. (evoshooter, aimAndShoot)
+6. **Fitness against fixed rule bots, not co-evolution** (avoids the shared "everyone hides" blind
+   spot evoshooter measured: 0% against its scripted bots after 40 generations); a draw scores below
+   a win; firing is not rewarded by itself; idle and random policies reported as baselines.
+7. **Extra ablations at equal compute** (same number of matches): curriculum vs strongest bot from
+   the start (slimevolley), crossover on/off (deep-neuroevolution), team stages on/off (friendly
+   fire), plus sensor groups, population size and σ.
+8. **Cross-play matrix** of the 3 in-game neural difficulties: proves Easy < Medium < Hard instead of
+   assuming it. (evoshooter)
+9. Every number records command, seed, commit, date and hardware; negative results stay in the
+   README limits and in "What didn't work". (NeuroDrive)
+
+## Discussion log
+
+| Date       | Topic                           | Outcome                                                                                                                                                                                                                                                                      |
+| ---------- | ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-15 | Brief                           | Third portfolio project: original top-down tank game, neuroevolved enemies, same method as job-radar adapted to TypeScript. Continuous mode once started.                                                                                                                    |
+| 2026-12-15 | ~29k untracked files in VS Code | They were `node_modules/` (installed before `.gitignore` existed). `.gitignore` added: git now sees 4 files.                                                                                                                                                                 |
+| 2026-12-15 | Research on GitHub              | No equivalent project; ideas adopted listed above.                                                                                                                                                                                                                           |
+| 2026-12-15 | Who is the network?             | The player is the human. Networks are the enemies. In training a rule bot stands in for the player; in the game the human takes its place. Networks do not fight each other.                                                                                                 |
+| 2026-12-15 | Allies and friendly fire        | Friendly fire stays on and is taken into account: team training stages, ally sensors, fitness penalty, friendly-kill metric.                                                                                                                                                 |
+| 2026-12-15 | Working mode                    | No Claude Code plan mode (it asks approval for every command); the plan lives in this file. No code until the owner says go.                                                                                                                                                 |
+| 2026-12-15 | Rust?                           | Rust (installed, 1.100) could run the engine as WebAssembly. Default chosen (no answer needed to start): TypeScript first; after M3, if measured sims/s make training too slow, add a Rust/WASM engine milestone with the TS engine as reference and an identical-hash test. |
+| 2026-12-15 | Go-ahead                        | Owner said "iniziamo": M0 started, continuous mode through M5.                                                                                                                                                                                                               |

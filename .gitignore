@@ -1,0 +1,23 @@
+# Dependencies and build output
+node_modules/
+dist/
+coverage/
+*.log
+
+# Local data, training runs and caches (the repo lives on D:; never committed)
+data/
+.cache/
+
+# Environment / secrets
+.env
+.env.*
+!.env.example
+
+# Claude Code local settings (personal, not shared)
+.claude/settings.local.json
+
+# OS / editor
+.vscode/*
+.idea/
+.DS_Store
+Thumbs.db
