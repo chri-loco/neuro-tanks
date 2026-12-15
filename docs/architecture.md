@@ -70,6 +70,12 @@ apply to it (no `Math.random`, no clock, no transcendental `Math` functions, no 
 draw from their own seeded `Rng`, and a match between bots is reproducible from its seeds. The rule
 bots are described in [features/rule-bots.md](features/rule-bots.md).
 
+`src/evolve` runs only in Node and is not under these bans: the genetic algorithm draws gaussian
+noise with Box–Muller (`Math.log`, `Math.cos`) from the run's seeded `Rng`. What must be identical
+in the browser — the network's forward pass and its sensors — lives in `src/ai`, whose activation
+function uses only `+ - * /`. The training pipeline is described in
+[features/neuroevolution.md](features/neuroevolution.md).
+
 ## Module map
 
 | Module              | Logic                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |

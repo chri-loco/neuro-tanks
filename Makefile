@@ -38,3 +38,7 @@ typecheck:
 
 depcruise:
 	pnpm depcruise
+
+RUN ?= main
+train:  ## Train networks on every core (RUN=<name>)
+	pnpm train -- --run $(RUN)

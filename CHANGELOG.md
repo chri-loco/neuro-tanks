@@ -7,6 +7,24 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 
 ### Added
 
+- M3 neuroevolution: honest sensors for networks (`src/ai/sensors.ts`, 32 named inputs in seven
+  groups: wall rays, self, opponent in line of sight with a fading memory, bounce-aware shot trace,
+  ally, incoming bullet, mines; a test proves nothing leaks through walls), a deterministic MLP
+  with a rational `tanh` (`src/ai/mlp.ts`), genome files `neuro-tanks-genome/1`
+  (`src/ai/genome.ts`) and policies that drive tanks with rule bots or networks
+  (`src/ai/policy.ts`).
+- Training pipeline in `src/evolve/`: genetic algorithm with elitism, tournament selection,
+  neuron-wise crossover and gaussian mutation; fitness from headless matches against rule bots
+  standing in for the player (win, speed, draw, approach, friendly-kill and self-kill penalties);
+  curriculum from an idle target to the Warden and then team levels; evaluation on every core with
+  `worker_threads`; validation-picked champion; resumable checkpoints, history, progress log and
+  champion snapshots in `data/runs/<run>/`.
+- `pnpm train` (`scripts/train.ts`, `make train`): one progress line per generation with the ETA,
+  printed and appended to `progress.log`; ablation flags (`--no-curriculum`, `--no-teams`,
+  `--no-crossover`, `--disable`, `--population`, `--sigma`, …).
+- 20 original 18 × 12 arenas with point-symmetric obstacles in separate `levels/train` (12),
+  `levels/validation` (3) and `levels/test` (5) sets, duels and team levels.
+- `castRay` takes an optional predicate for what stops the ray.
 - M2 playable game: rule bots in `src/ai/` in four tiers (sentry, rover, lancer, warden) plus idle
   and random baselines, with line-of-sight perception and a fading memory, BFS path fields, lead
   aiming, bank-shot search, per-bullet dodge chance, mine escape and placement rules, and no shot

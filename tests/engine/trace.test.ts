@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { HALF_PI, PI } from '../../src/engine/math.ts';
 import { MUZZLE_OFFSET } from '../../src/engine/projectiles.ts';
 import { BULLET_RADIUS } from '../../src/engine/specs.ts';
+import { blocksTank } from '../../src/engine/grid.ts';
 import { castRay, lineOfSight, traceShot } from '../../src/engine/trace.ts';
 import { MIXED, makeWorld, place, tank } from './fixtures.ts';
 
@@ -10,6 +11,16 @@ import { MIXED, makeWorld, place, tank } from './fixtures.ts';
 const ROW = ['############', '#..........#', '#P...E...E.#', '#..........#', '############'];
 
 describe('castRay', () => {
+  it('stops at ditches only when asked to', () => {
+    const world = makeWorld(['########', '#P.~..E#', '########']);
+    expect(castRay(world, 60, 60, 1, 0, 1000).distance).toBe(220);
+    expect(castRay(world, 60, 60, 1, 0, 1000, blocksTank)).toEqual({
+      distance: 60,
+      hit: true,
+      axis: 'x',
+    });
+  });
+
   const world = makeWorld();
 
   it('measures the distance to the wall it hits, and which face', () => {

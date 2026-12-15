@@ -13,7 +13,7 @@
  */
 
 import { blocksBullet, tileAt } from './grid.ts';
-import type { Point } from './level.ts';
+import type { Point, TileCode } from './level.ts';
 import { cos, length, sin } from './math.ts';
 import { MUZZLE_OFFSET } from './projectiles.ts';
 import { BULLET_RADIUS, TANK_RADIUS, TILE_SIZE } from './specs.ts';
@@ -30,7 +30,7 @@ export interface RayHit {
 }
 
 /**
- * Cast a ray through the grid until a bullet-blocking tile or the maximum distance.
+ * Cast a ray through the grid until a blocking tile or the maximum distance.
  *
  * @param world - The world.
  * @param x - Start X.
@@ -38,6 +38,8 @@ export interface RayHit {
  * @param dirX - Direction X (unit vector).
  * @param dirY - Direction Y (unit vector).
  * @param maxDistance - Distance after which the ray gives up.
+ * @param blocks - Which tiles stop the ray (default: those that stop bullets and sight; pass
+ *   `blocksTank` to also stop at ditches).
  * @returns Distance, whether a tile was hit, and which face.
  */
 export function castRay(
@@ -47,10 +49,11 @@ export function castRay(
   dirX: number,
   dirY: number,
   maxDistance: number,
+  blocks: (code: TileCode) => boolean = blocksBullet,
 ): RayHit {
   let col = Math.floor(x / TILE_SIZE);
   let row = Math.floor(y / TILE_SIZE);
-  if (blocksBullet(tileAt(world, col, row))) {
+  if (blocks(tileAt(world, col, row))) {
     return { distance: 0, hit: true, axis: null };
   }
   const stepCol = dirX > 0 ? 1 : -1;
@@ -82,7 +85,7 @@ export function castRay(
     if (distance > maxDistance) {
       return { distance: maxDistance, hit: false, axis: null };
     }
-    if (blocksBullet(tileAt(world, col, row))) {
+    if (blocks(tileAt(world, col, row))) {
       return { distance, hit: true, axis };
     }
   }
