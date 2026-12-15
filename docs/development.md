@@ -33,6 +33,14 @@ and the log of what was agreed live in [plan.md](plan.md).
 
 `pnpm check` runs typecheck, lint, depcruise and tests; `make test` adds the build.
 
+## Training
+
+`pnpm train -- --run <name>` (or `make train RUN=<name>`) evolves networks on every core; runs,
+checkpoints and champions go to `data/runs/<name>/` (gitignored). A long run is launched in the
+background and followed through `data/runs/<name>/progress.log`, one line per generation with the
+ETA. Running the same command again resumes from the checkpoint. Options and file layout:
+[features/neuroevolution.md](features/neuroevolution.md).
+
 ## CI and the demo
 
 `.github/workflows/ci.yml` runs on every push to `main` (and `feature/**`, which are never pushed

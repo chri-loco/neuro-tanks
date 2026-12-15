@@ -16,7 +16,8 @@
     "typecheck": "tsc -p tsconfig.json",
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write . && eslint --fix .",
-    "depcruise": "depcruise src --config .dependency-cruiser.cjs",
+    "depcruise": "depcruise src scripts --config .dependency-cruiser.cjs",
+    "train": "node scripts/train.ts",
     "test": "vitest run",
     "test:cov": "vitest run --coverage",
     "check": "pnpm typecheck && pnpm lint && pnpm depcruise && pnpm test:cov"
