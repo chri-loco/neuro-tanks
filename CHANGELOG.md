@@ -7,6 +7,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 
 ### Added
 
+- M2 playable game: rule bots in `src/ai/` in four tiers (sentry, rover, lancer, warden) plus idle
+  and random baselines, with line-of-sight perception and a fading memory, BFS path fields, lead
+  aiming, bank-shot search, per-bullet dodge chance, mine escape and placement rules, and no shot
+  when the traced path meets an ally or the shooter first. Sanity tests on a mirrored arena:
+  stronger tiers beat weaker ones, an idle tank never wins, neither side has an edge.
+- The browser game in `src/game/`: 12 original campaign levels (`levels/campaign/`), procedural
+  Canvas renderer, effects (sparks, blast rings, scorch marks), HUD, title menu with level select,
+  session with briefings, pause, lives, retries and victory, keyboard and mouse input, fixed-step
+  60 Hz loop.
+- The engine's determinism lint rules now also cover `src/ai/`.
 - M1 engine (`src/engine/`): deterministic 60 Hz simulation with own trigonometry, levels as
   validated JSON (walls, ditches, crates), six chassis, world-frame tank movement with circle
   collisions, bouncing bullets with per-chassis bounce limits, mines (arming, proximity, fuse,

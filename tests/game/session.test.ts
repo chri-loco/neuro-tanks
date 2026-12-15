@@ -1,0 +1,309 @@
+import { describe, expect, it } from 'vitest';
+
+import type { Level } from '../../src/engine/level.ts';
+import { IDLE } from '../../src/engine/types.ts';
+import type { Action, Tank } from '../../src/engine/types.ts';
+import type { Command, PlayerInput } from '../../src/game/input.ts';
+import {
+  BRIEFING_TICKS,
+  MIN_SKIP_TICKS,
+  RESULT_TICKS,
+  roster,
+  Session,
+  START_LIVES,
+} from '../../src/game/session.ts';
+import { makeLevel, OPEN } from '../engine/fixtures.ts';
+import { fakeContext } from './fake-canvas.ts';
+
+/** A scripted input: queue commands, set the action the human's tank takes. */
+class ScriptedInput implements PlayerInput {
+  /** Commands for the next tick. */
+  queued: Command[] = [];
+  /** Action returned for the human's tank. */
+  action: Action = IDLE;
+  /** Times `clearPending` was called. */
+  cleared = 0;
+
+  /**
+   * Hand over the queued commands.
+   *
+   * @returns The commands.
+   */
+  takeCommands(): Command[] {
+    const taken = this.queued;
+    this.queued = [];
+    return taken;
+  }
+
+  /**
+   * The scripted action.
+   *
+   * @returns The action.
+   */
+  playerAction(): Action {
+    return this.action;
+  }
+
+  /** Count the calls. */
+  clearPending(): void {
+    this.cleared++;
+  }
+}
+
+/** Two small levels: one sentry, then a sentry and a rover. */
+const LEVELS: Level[] = [
+  makeLevel(OPEN, ['sentry'], 'one'),
+  makeLevel(
+    ['############', '#..........#', '#.P......E.#', '#.........E#', '############'],
+    ['sentry', 'rover'],
+    'two',
+  ),
+];
+
+/**
+ * A session and its input.
+ *
+ * @returns Both.
+ */
+function setup(): { session: Session; input: ScriptedInput } {
+  const input = new ScriptedInput();
+  return { session: new Session(LEVELS, input), input };
+}
+
+/**
+ * Run ticks, optionally with one command on the first.
+ *
+ * @param session - The session.
+ * @param input - Its input.
+ * @param ticks - How many.
+ * @param command - Command queued before the first tick.
+ */
+function run(session: Session, input: ScriptedInput, ticks: number, command?: Command): void {
+  if (command !== undefined) {
+    input.queued.push(command);
+  }
+  for (let i = 0; i < ticks; i++) {
+    session.tick();
+  }
+}
+
+/**
+ * Get a session from the menu into play on the first level.
+ *
+ * @returns The session and its input, in `playing`.
+ */
+function playing(): { session: Session; input: ScriptedInput } {
+  const ctx = setup();
+  run(ctx.session, ctx.input, 1, 'confirm');
+  run(ctx.session, ctx.input, BRIEFING_TICKS);
+  return ctx;
+}
+
+/**
+ * Destroy every tank of one side in the current world.
+ *
+ * @param session - The session.
+ * @param player - `true` for the human's tank, `false` for every enemy.
+ */
+function wipe(session: Session, player: boolean): void {
+  for (const tank of session.world?.tanks ?? []) {
+    if ((tank.id === 0) === player) {
+      tank.alive = false;
+    }
+  }
+}
+
+describe('roster', () => {
+  it('counts the enemies by chassis, in order of appearance', () => {
+    expect(roster(LEVELS[1] as Level)).toBe('1 × Sentry, 1 × Rover');
+    expect(
+      roster(
+        makeLevel(
+          OPEN.map((row) => row.replace('.E', 'EE')),
+          ['rover', 'rover'],
+        ),
+      ),
+    ).toBe('2 × Rover');
+  });
+});
+
+describe('Session: menu and briefing', () => {
+  it('opens on the menu and starts the campaign at level 1 with full lives', () => {
+    const { session, input } = setup();
+    expect(session.mode).toBe('menu');
+    run(session, input, 1, 'down');
+    run(session, input, 1, 'confirm');
+    expect(session.mode).toBe('briefing');
+    expect(session.levelIndex).toBe(0);
+    expect(session.lives).toBe(START_LIVES);
+    expect(session.world?.tanks).toHaveLength(2);
+  });
+
+  it('can start from a chosen level', () => {
+    const { session, input } = setup();
+    input.queued.push('down', 'right', 'confirm', 'down');
+    session.tick();
+    expect(session.levelIndex).toBe(1);
+    expect(session.level.id).toBe('two');
+  });
+
+  it('starts the level after the briefing, or on confirm after a short delay', () => {
+    const { session, input } = setup();
+    run(session, input, 1, 'confirm');
+    run(session, input, 1, 'confirm');
+    expect(session.mode).toBe('briefing');
+    run(session, input, MIN_SKIP_TICKS);
+    run(session, input, 1, 'confirm');
+    expect(session.mode).toBe('playing');
+    expect(input.cleared).toBe(1);
+    const timed = setup();
+    run(timed.session, timed.input, 1, 'confirm');
+    run(timed.session, timed.input, BRIEFING_TICKS - 1);
+    expect(timed.session.mode).toBe('briefing');
+    run(timed.session, timed.input, 1);
+    expect(timed.session.mode).toBe('playing');
+  });
+
+  it('goes back to the menu from a briefing on quit', () => {
+    const { session, input } = setup();
+    run(session, input, 1, 'confirm');
+    run(session, input, 1, 'quit');
+    expect(session.mode).toBe('menu');
+  });
+});
+
+describe('Session: playing', () => {
+  it('steps the world with the human input and the rule bots', () => {
+    const { session, input } = playing();
+    input.action = { ...IDLE, moveX: 1 };
+    const tank = session.world?.tanks[0] as Tank;
+    const x = tank.x;
+    run(session, input, 10);
+    expect(session.world?.tick).toBe(10);
+    expect(tank.x).toBeGreaterThan(x);
+  });
+
+  it('pauses, resumes, and quits from the pause', () => {
+    const { session, input } = playing();
+    run(session, input, 1, 'pause');
+    expect(session.mode).toBe('paused');
+    run(session, input, 5);
+    expect(session.world?.tick).toBe(0);
+    run(session, input, 1, 'pause');
+    expect(session.mode).toBe('playing');
+    run(session, input, 1, 'pause');
+    run(session, input, 1, 'quit');
+    expect(session.mode).toBe('menu');
+  });
+
+  it('clears a level, then briefs the next one', () => {
+    const { session, input } = playing();
+    wipe(session, false);
+    run(session, input, 1);
+    expect(session.mode).toBe('cleared');
+    run(session, input, RESULT_TICKS);
+    expect(session.mode).toBe('briefing');
+    expect(session.levelIndex).toBe(1);
+    expect(session.attempt).toBe(0);
+  });
+
+  it('ends in victory after the last level, then returns to the menu on confirm', () => {
+    const { session, input } = playing();
+    for (const level of LEVELS) {
+      expect(session.level).toBe(level);
+      wipe(session, false);
+      run(session, input, 1);
+      run(session, input, MIN_SKIP_TICKS);
+      run(session, input, 1, 'confirm');
+      run(session, input, BRIEFING_TICKS);
+    }
+    expect(session.mode).toBe('victory');
+    run(session, input, MIN_SKIP_TICKS + 5);
+    expect(session.mode).toBe('victory');
+    run(session, input, 1, 'confirm');
+    expect(session.mode).toBe('menu');
+  });
+
+  it('costs a life on defeat and retries the level with a new seed', () => {
+    const { session, input } = playing();
+    const firstSeed = session.world?.tanks[0]?.x;
+    wipe(session, true);
+    run(session, input, 1);
+    expect(session.mode).toBe('defeated');
+    expect(session.lives).toBe(START_LIVES - 1);
+    run(session, input, RESULT_TICKS);
+    expect(session.mode).toBe('briefing');
+    expect(session.attempt).toBe(1);
+    expect(session.world?.tanks[0]?.x).not.toBe(firstSeed);
+  });
+
+  it('counts losing both sides at once as a defeat, and ends the game without lives', () => {
+    const { session, input } = playing();
+    session.lives = 1;
+    wipe(session, true);
+    wipe(session, false);
+    run(session, input, 1);
+    expect(session.mode).toBe('defeated');
+    run(session, input, RESULT_TICKS);
+    expect(session.mode).toBe('gameover');
+    run(session, input, 1, 'quit');
+    expect(session.mode).toBe('menu');
+  });
+});
+
+describe('Session: render', () => {
+  /**
+   * Text drawn by one render.
+   *
+   * @param session - The session.
+   * @returns The texts.
+   */
+  function drawn(session: Session): string[] {
+    const rec = fakeContext();
+    session.render(rec.ctx);
+    return rec.texts();
+  }
+
+  it('draws the menu, then each banner over the arena', () => {
+    const { session, input } = setup();
+    expect(drawn(session)).toContain('NEURO TANKS');
+    run(session, input, 1, 'confirm');
+    expect(drawn(session)).toEqual(expect.arrayContaining(['LEVEL 1', 'Enemies: 1 × Sentry']));
+    run(session, input, BRIEFING_TICKS);
+    expect(drawn(session)).not.toContain('LEVEL 1');
+    run(session, input, 1, 'pause');
+    expect(drawn(session)).toContain('PAUSED');
+    run(session, input, 1, 'pause');
+    wipe(session, false);
+    run(session, input, 1);
+    expect(drawn(session)).toEqual(expect.arrayContaining(['CLEARED', 'Next: level 2']));
+    run(session, input, RESULT_TICKS + BRIEFING_TICKS);
+    wipe(session, false);
+    run(session, input, 1);
+    expect(drawn(session)).toContain('Last arena down');
+    run(session, input, RESULT_TICKS);
+    expect(drawn(session)).toEqual(
+      expect.arrayContaining(['ALL CLEAR', 'Every arena cleared with 3 of 3 lives']),
+    );
+  });
+
+  it('explains a defeat, a self-inflicted one included, and the end of the game', () => {
+    const { session, input } = playing();
+    wipe(session, true);
+    run(session, input, 1);
+    expect(drawn(session)).toEqual(
+      expect.arrayContaining(['DESTROYED', 'An enemy got you', 'Lives left: 2']),
+    );
+    run(session, input, RESULT_TICKS + BRIEFING_TICKS);
+    session.lives = 1;
+    const player = session.world?.tanks[0] as Tank;
+    player.stats.selfKills = 1;
+    player.alive = false;
+    run(session, input, 1);
+    expect(drawn(session)).toEqual(
+      expect.arrayContaining(['Your own shot came back for you', 'No lives left']),
+    );
+    run(session, input, RESULT_TICKS);
+    expect(drawn(session)).toEqual(expect.arrayContaining(['GAME OVER', 'Reached level 1 of 2']));
+  });
+});

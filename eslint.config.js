@@ -14,7 +14,7 @@ const ENGINE_RESTRICTED_GLOBALS = [
   'Date',
   'globalThis',
   'require',
-].map((name) => ({ name, message: 'src/engine is pure and deterministic: inject it instead.' }));
+].map((name) => ({ name, message: 'src/engine and src/ai are deterministic: inject it instead.' }));
 const ENGINE_RESTRICTED_MATH = [
   'random',
   'sin',
@@ -104,7 +104,8 @@ export default defineConfig(
     rules: { '@typescript-eslint/unbound-method': 'off' },
   },
   {
-    files: ['src/engine/**/*.ts'],
+    // The ai layer feeds actions into the engine, in training and in the game: same rules.
+    files: ['src/engine/**/*.ts', 'src/ai/**/*.ts'],
     rules: {
       'no-restricted-globals': ['error', ...ENGINE_RESTRICTED_GLOBALS],
       'no-restricted-properties': ['error', ...ENGINE_RESTRICTED_MATH],
