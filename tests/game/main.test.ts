@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import type { CaptureHandle } from '../../src/game/demo.ts';
 import { boot } from '../../src/game/main.ts';
+import { BRIEFING_TICKS } from '../../src/game/session.ts';
 import { CANVAS_HEIGHT, CANVAS_WIDTH } from '../../src/game/theme.ts';
 import { fakeContext } from './fake-canvas.ts';
 
@@ -65,5 +67,52 @@ describe('boot', () => {
     window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyQ' }));
     frames.shift()?.(40);
     expect(game?.session.mode).toBe('briefing');
+  });
+
+  it('plays itself with ?demo: the pilot drives the player from the chosen level', () => {
+    window.history.replaceState(null, '', '/?demo=2&enemies=easy');
+    document.body.innerHTML = '<canvas id="game"></canvas>';
+    const rec = fakeContext();
+    vi.spyOn(gameCanvas(), 'getContext').mockReturnValue(rec.ctx);
+    const frames: FrameRequestCallback[] = [];
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => {
+      frames.push(callback);
+      return frames.length;
+    });
+    vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => undefined);
+    try {
+      const game = boot(document);
+      expect(game?.session.mode).toBe('briefing');
+      expect(game?.session.levelIndex).toBe(1);
+      expect(game?.session.opponents).toBe('easy');
+      expect(frames).toHaveLength(1);
+      game?.stop();
+    } finally {
+      window.history.replaceState(null, '', '/');
+    }
+  });
+
+  it('exposes a frame-by-frame handle with &capture and runs no loop', () => {
+    window.history.replaceState(null, '', '/?demo&capture');
+    document.body.innerHTML = '<canvas id="game"></canvas>';
+    const rec = fakeContext();
+    vi.spyOn(gameCanvas(), 'getContext').mockReturnValue(rec.ctx);
+    const request = vi.spyOn(window, 'requestAnimationFrame');
+    try {
+      const game = boot(document);
+      expect(request).not.toHaveBeenCalled();
+      const handle = (window as Window & { neuroTanksCapture?: CaptureHandle }).neuroTanksCapture;
+      expect(handle).toBeDefined();
+      expect(game?.session.opponents).toBe('hard');
+      expect(handle?.advance(BRIEFING_TICKS)).toBe('playing');
+      const tick = game?.session.world?.tick ?? -1;
+      expect(handle?.advance(30)).toBe('playing');
+      expect(game?.session.world?.tick).toBe(tick + 30);
+      expect(rec.texts().length).toBeGreaterThan(0);
+      game?.stop();
+    } finally {
+      window.history.replaceState(null, '', '/');
+      delete (window as Window & { neuroTanksCapture?: CaptureHandle }).neuroTanksCapture;
+    }
   });
 });

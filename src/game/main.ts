@@ -3,12 +3,17 @@
  *
  * @remarks
  * `index.html` calls {@link boot} with the page's `document`; the module itself has no side
- * effects, so tests import it and boot it on a jsdom page with a fake canvas context.
+ * effects, so tests import it and boot it on a jsdom page with a fake canvas context. With `?demo`
+ * in the URL the game plays itself (`demo.ts`); with `&capture` too, no loop runs and the page
+ * exposes `window.neuroTanksCapture` to advance it frame by frame.
  *
  * @packageDocumentation
  */
 
+import { rulePolicy } from '../ai/policy.ts';
 import { CAMPAIGN } from './campaign.ts';
+import { DEMO_PILOT, parseDemo } from './demo.ts';
+import type { CaptureHandle } from './demo.ts';
 import { Input } from './input.ts';
 import { startLoop } from './loop.ts';
 import { Session } from './session.ts';
@@ -42,7 +47,25 @@ export function boot(doc: Document): Game | null {
   }
   const input = new Input();
   const detach = input.attach(win, canvas);
-  const session = new Session(CAMPAIGN, input);
+  const demo = parseDemo(win.location.search, CAMPAIGN.length);
+  const session = new Session(CAMPAIGN, input, demo === null ? null : rulePolicy(DEMO_PILOT));
+  if (demo !== null) {
+    session.start(demo.level, demo.opponents);
+  }
+  if (demo?.capture === true) {
+    const handle: CaptureHandle = {
+      advance: (ticks) => {
+        for (let i = 0; i < ticks; i++) {
+          session.tick();
+        }
+        session.render(ctx);
+        return session.mode;
+      },
+    };
+    (win as Window & { neuroTanksCapture?: CaptureHandle }).neuroTanksCapture = handle;
+    session.render(ctx);
+    return { session, stop: detach };
+  }
   const stopLoop = startLoop({
     tick: () => {
       session.tick();

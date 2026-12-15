@@ -28,6 +28,9 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Install headless Chromium (the GIF script's browser test)
+        run: pnpm exec playwright install --with-deps chromium-headless-shell
+
       - name: Typecheck (tsc strict)
         run: pnpm typecheck
 

@@ -29,7 +29,8 @@ Talk to the user in **Italian**. All code, TSDoc, docs, CHANGELOG and UAT checkl
 | `evolve/` | Genetic algorithm, fitness, evaluation harness, checkpoints, worker pool (Node only)                                          | `engine`, `ai`, Node builtins |
 | `game/`   | Browser: Canvas renderer, input, HUD, menus, champion genomes loaded from JSON                                                | `engine`, `ai`, JSON data     |
 
-- `scripts/` (CLI: `train.ts`, `eval.ts`, `check-readme.ts`) may import `engine`, `ai`, `evolve`,
+- `scripts/` (CLI: `train.ts`, `experiments.ts`, `eval.ts`, `difficulties.ts`, `bench.ts`,
+  `check-readme.ts`, `gif.ts`, plus the `gif-encoder.ts` helper) may import `engine`, `ai`, `evolve`,
   never `game`. Nothing in `src/` imports `scripts/` or `tests/`.
 - `.dependency-cruiser.cjs` encodes these rules; `pnpm depcruise` and `tests/conventions.test.ts`
   enforce them.
@@ -120,6 +121,9 @@ pnpm format           # Prettier write + ESLint fix
 pnpm depcruise        # layer rules
 pnpm test / test:cov  # Vitest / with 100% coverage
 pnpm check            # typecheck + lint + depcruise + test:cov (what CI runs, plus build)
+pnpm train / experiments / eval / difficulties / bench   # training and measurements (evals/results)
+pnpm check-readme     # every README number against evals/results (also run by the tests)
+pnpm gif              # record the README animation in headless Chromium
 make help             # the same as make targets
 ```
 
@@ -128,13 +132,19 @@ make help             # the same as make targets
 ```
 git switch main  →  git switch -c feature/m<n>-<slug>
   → loop per step: write code → write/update mirrored tests → lint + tests green
-  → /finish: docs + CHANGELOG + /uat → ONE commit → merge --no-ff into main → delete branch
+      → log the step in docs/plan.md → local WIP commit on the feature branch
+  → /finish: docs + CHANGELOG + /uat → squash the WIP commits into ONE commit → merge --no-ff
+      into main → delete branch
   → git push origin main → `gh run watch` until CI (tests + Pages deploy) is green → next milestone
 ```
 
 - One roadmap milestone at a time (`docs/roadmap.md`), on its own `feature/` branch. Never code on `main`.
 - At **every** step write the tests yourself and run them. Never start the next step with red lint or tests.
-- **Exactly one commit** per milestone, Conventional Commits, e.g. `feat(engine): deterministic simulation with bouncing bullets and mines (M1)`.
+- **Track as you go**: after every step, log decisions and measurements in `docs/plan.md` (and
+  `docs/design-decisions.md`) and make a local WIP commit on the feature branch, so work is never
+  left uncommitted for long.
+- **Exactly one commit** per milestone on `main`'s history (the WIP commits are squashed with
+  `git reset --soft main` before the final commit), Conventional Commits, e.g. `feat(engine): deterministic simulation with bouncing bullets and mines (M1)`.
   It ticks the roadmap and adds the `CHANGELOG.md` entry. Commit email: `328026305+chri-loco@users.noreply.github.com`.
 - Merge into `main` with `git merge --no-ff`, re-run the tests on `main`, delete the branch. **No PRs.**
 - After every merge, **push `main`** and confirm CI is green; if CI fails, fix on a new

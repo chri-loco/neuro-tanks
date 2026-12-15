@@ -7,6 +7,18 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 
 ### Added
 
+- M5 README and demo: the README headline and results come from `evals/results/*.json`, and
+  `pnpm check-readme` (`scripts/check-readme.ts`, run by the tests and so by CI) fails when a
+  number drifts, a results file is not linked, or the README says "TBD".
+- Demo mode: `?demo[=level]&enemies=…` makes the game play itself, the Warden rule bot in the
+  player's seat (`src/game/demo.ts`, `Session` pilot and `start`); `&capture` advances it frame by
+  frame for recording.
+- `pnpm gif` (`scripts/gif.ts`) records the README animation in headless Chromium (Playwright) and
+  encodes it with the project's own GIF encoder (`scripts/gif-encoder.ts`: global palette, LZW,
+  changed-box frames); `docs/media/demo.gif`, byte-identical across runs.
+- README sections: the animation, a link that watches the game play itself, how to reproduce every
+  number.
+
 - M4 evaluation: `pnpm eval` measures the champions of three training seeds on 9 unseen test arenas
   (4 rule-bot tiers × 50 seeds = 1 800 matches each) with Wilson intervals, against idle, random
   and Warden baselines in the same role, and the ablations of the study
