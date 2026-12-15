@@ -10,7 +10,7 @@
  * | draw          | 0.2: below any win, so hiding until the timeout never pays as winning   |
  * | loss          | 0 (losing both sides at once counts as a loss)                          |
  * | approach      | up to 0.1 for getting close to the stand-in (`1 − closest / 600`)        |
- * | friendly kill | −0.75 each: almost as bad as losing                                     |
+ * | friendly kill | −1.5 each: worse than a win is good, so trading an ally for a win never pays |
  * | self kill     | −0.5 each                                                               |
  *
  * Firing is not rewarded by itself. The approach term is a small nudge that gets a random first
@@ -21,25 +21,43 @@
 
 import type { MatchStats, Outcome } from './harness.ts';
 
-/** Weights of the fitness terms. */
-export const FITNESS_WEIGHTS = {
+/** Weights of the fitness terms; part of a run's configuration. */
+export interface FitnessWeights {
+  /** Score of a win. */
+  readonly win: number;
+  /** Extra score of an instant win, scaled down to 0 at the tick limit. */
+  readonly speed: number;
+  /** Score of a draw. */
+  readonly draw: number;
+  /** Extra score for touching the stand-in, scaled down to 0 at `approachRange`. */
+  readonly approach: number;
+  /** Distance at which the approach term reaches 0. */
+  readonly approachRange: number;
+  /** Score of each ally destroyed (negative). */
+  readonly friendlyKill: number;
+  /** Score of destroying oneself (negative). */
+  readonly selfKill: number;
+}
+
+/** Default weights: a friendly kill costs more than a win gives. */
+export const FITNESS_WEIGHTS: FitnessWeights = {
   win: 1,
   speed: 0.25,
   draw: 0.2,
   approach: 0.1,
   approachRange: 600,
-  friendlyKill: -0.75,
+  friendlyKill: -1.5,
   selfKill: -0.5,
-} as const;
+};
 
 /**
  * Score of one match.
  *
  * @param stats - The match statistics.
+ * @param w - Weights of the terms.
  * @returns The score (higher is better).
  */
-export function matchScore(stats: MatchStats): number {
-  const w = FITNESS_WEIGHTS;
+export function matchScore(stats: MatchStats, w: FitnessWeights = FITNESS_WEIGHTS): number {
   let score = 0;
   if (stats.outcome === 'win') {
     score += w.win + w.speed * (1 - stats.ticks / stats.maxTicks);
@@ -55,10 +73,14 @@ export function matchScore(stats: MatchStats): number {
  * Fitness over several matches.
  *
  * @param matches - Statistics of each match (at least one).
+ * @param weights - Weights of the terms.
  * @returns The mean match score.
  */
-export function fitness(matches: readonly MatchStats[]): number {
-  return matches.reduce((sum, stats) => sum + matchScore(stats), 0) / matches.length;
+export function fitness(
+  matches: readonly MatchStats[],
+  weights: FitnessWeights = FITNESS_WEIGHTS,
+): number {
+  return matches.reduce((sum, stats) => sum + matchScore(stats, weights), 0) / matches.length;
 }
 
 /** Totals of a set of matches. */

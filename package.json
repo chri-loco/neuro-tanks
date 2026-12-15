@@ -18,6 +18,10 @@
     "format": "prettier --write . && eslint --fix .",
     "depcruise": "depcruise src scripts --config .dependency-cruiser.cjs",
     "train": "node scripts/train.ts",
+    "experiments": "node scripts/experiments.ts",
+    "eval": "node scripts/eval.ts",
+    "bench": "node scripts/bench.ts",
+    "difficulties": "node scripts/difficulties.ts",
     "test": "vitest run",
     "test:cov": "vitest run --coverage",
     "check": "pnpm typecheck && pnpm lint && pnpm depcruise && pnpm test:cov"

@@ -41,6 +41,14 @@ background and followed through `data/runs/<name>/progress.log`, one line per ge
 ETA. Running the same command again resumes from the checkpoint. Options and file layout:
 [features/neuroevolution.md](features/neuroevolution.md).
 
+## Evaluation
+
+`pnpm experiments` trains every run of the study (main runs and ablations, about 3 hours on 4
+cores, resumable), `pnpm eval` measures the champions on the test levels, `pnpm difficulties`
+picks the game's three networks, `pnpm bench` measures the simulation speed; each writes
+`evals/results/*.json` with its provenance (`make study` runs all four). Details:
+[features/evaluation.md](features/evaluation.md).
+
 ## CI and the demo
 
 `.github/workflows/ci.yml` runs on every push to `main` (and `feature/**`, which are never pushed

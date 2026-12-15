@@ -5,6 +5,8 @@ import {
   ADVANCE_AT,
   drawScenarios,
   readyToAdvance,
+  REHEARSAL_SHARE,
+  RULE_TIERS,
   stageLevels,
   STAGES,
   stagesFor,
@@ -60,12 +62,38 @@ describe('drawScenarios', () => {
     if (stage === undefined) {
       throw new Error('no stages');
     }
-    const specs = drawScenarios(stage, [DUEL, TEAM], 40, 900, new Rng(1));
+    const specs = drawScenarios(stage, [DUEL, TEAM], 40, 900, new Rng(1), false);
     expect(specs).toHaveLength(40);
     expect(new Set(specs.map((s) => s.levelId))).toEqual(new Set(['duel', 'team']));
     expect(specs.every((s) => s.opponent === 'warden' && s.maxTicks === 900)).toBe(true);
     expect(new Set(specs.map((s) => s.seed)).size).toBe(40);
-    expect(drawScenarios(stage, [DUEL, TEAM], 40, 900, new Rng(1))).toEqual(specs);
+    expect(drawScenarios(stage, [DUEL, TEAM], 40, 900, new Rng(1), false)).toEqual(specs);
+  });
+
+  it('rehearses the earlier bots in about half of the matches', () => {
+    const last = STAGES.at(-1);
+    const first = STAGES[0];
+    if (last === undefined || first === undefined) {
+      throw new Error('no stages');
+    }
+    const specs = drawScenarios(last, [DUEL, TEAM], 400, 900, new Rng(2));
+    const count = (name: string): number => specs.filter((s) => s.opponent === name).length;
+    expect(count('warden')).toBeGreaterThan(160);
+    expect(count('warden')).toBeLessThan(240);
+    for (const earlier of last.rehearse) {
+      expect(count(earlier)).toBeGreaterThan(30);
+    }
+    expect(drawScenarios(last, [DUEL, TEAM], 400, 900, new Rng(2))).toEqual(specs);
+    // Nothing to rehearse before the first stages.
+    expect(first.rehearse).toEqual([]);
+    expect(
+      drawScenarios(first, [DUEL], 20, 900, new Rng(3)).every((s) => s.opponent === 'idle'),
+    ).toBe(true);
+  });
+
+  it('lists the rule-bot tiers of validation and test, weakest first', () => {
+    expect(RULE_TIERS).toEqual(['sentry', 'rover', 'lancer', 'warden']);
+    expect(REHEARSAL_SHARE).toBe(0.5);
   });
 });
 

@@ -77,9 +77,10 @@ export const USAGE = `Usage: pnpm train -- [options]
   --matches <n>           matches per network per generation (default: ${DEFAULT_TRAIN.matches})
   --max-ticks <n>         tick limit of a match, 60 per second (default: ${DEFAULT_TRAIN.maxTicks})
   --validate-every <n>    generations between validations (default: ${DEFAULT_TRAIN.validateEvery})
-  --validation-seeds <n>  seeds per validation level (default: ${DEFAULT_TRAIN.validationSeeds})
+  --validation-seeds <n>  seeds per validation level and bot (default: ${DEFAULT_TRAIN.validationSeeds})
   --champion-every <n>    generations between champion snapshots (default: ${DEFAULT_TRAIN.championEvery})
   --no-curriculum         start against the last stage
+  --no-rehearsal          only the stage's own bot, no earlier ones
   --no-teams              never use team levels
   --disable <g,g…>        zero sensor groups: ${SENSOR_GROUPS.join(', ')}
   --workers <n>           worker threads (default: every core)
@@ -171,6 +172,7 @@ export function parseTrainArgs(argv: readonly string[]): TrainArgs {
         'validation-seeds': { type: 'string' },
         'champion-every': { type: 'string' },
         'no-curriculum': { type: 'boolean' },
+        'no-rehearsal': { type: 'boolean' },
         'no-teams': { type: 'boolean' },
         disable: { type: 'string' },
         workers: { type: 'string' },
@@ -235,9 +237,11 @@ export function parseTrainArgs(argv: readonly string[]): TrainArgs {
     ),
     championEvery: numberOption('champion-every', values['champion-every'], d.championEvery, true),
     curriculum: values['no-curriculum'] !== true,
+    rehearsal: values['no-rehearsal'] !== true,
     teams: values['no-teams'] !== true,
     disabled,
     advanceAt: d.advanceAt,
+    fitness: d.fitness,
   };
   const workers =
     values.workers === undefined ? null : numberOption('workers', values.workers, 0, true);
@@ -297,7 +301,7 @@ export async function main(
     deps.log(
       `done: ${summary.generations} generations; best on validation from generation ` +
         `${best.generation}: score ${best.validation.toFixed(2)}, ` +
-        `win ${Math.round(best.validationWinRate * 100)}% vs warden`,
+        `win ${Math.round(best.validationWinRate * 100)}% against every tier`,
     );
     return 0;
   } catch (error) {

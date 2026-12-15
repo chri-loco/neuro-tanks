@@ -1,5 +1,6 @@
 /**
- * The title menu: start the campaign from the first level, or from any level for practice.
+ * The title menu: start the campaign from the first level or from any level, against rule bots or
+ * evolved networks.
  *
  * @remarks
  * The menu is a tiny state (selected entry, chosen level) updated by commands; drawing is a pure
@@ -10,10 +11,12 @@
 
 import type { Level } from '../engine/level.ts';
 import type { Command } from './input.ts';
+import { OPPONENT_LABELS, OPPONENT_MODES } from './opponents.ts';
+import type { OpponentMode } from './opponents.ts';
 import { CANVAS_HEIGHT, CANVAS_WIDTH, font, KIND_COLORS, PALETTE } from './theme.ts';
 
 /** Entries of the menu, top to bottom. */
-export const MENU_ENTRIES = ['campaign', 'level'] as const;
+export const MENU_ENTRIES = ['campaign', 'level', 'enemies'] as const;
 
 /** State of the menu. */
 export interface MenuState {
@@ -21,10 +24,12 @@ export interface MenuState {
   readonly selected: number;
   /** Level chosen on the `level` entry (0-based). */
   readonly level: number;
+  /** Index in {@link OPPONENT_MODES} chosen on the `enemies` entry. */
+  readonly opponents: number;
 }
 
 /** The menu as it opens. */
-export const INITIAL_MENU: MenuState = { selected: 0, level: 0 };
+export const INITIAL_MENU: MenuState = { selected: 0, level: 0, opponents: 0 };
 
 /** Result of a command on the menu. */
 export interface MenuUpdate {
@@ -54,11 +59,20 @@ export function updateMenu(state: MenuState, command: Command, levels: number): 
       return { state: { ...state, selected: (state.selected + 1) % entries }, start: null };
     case 'left':
     case 'right': {
-      if (MENU_ENTRIES[state.selected] !== 'level') {
-        return { state, start: null };
+      const entry = MENU_ENTRIES[state.selected];
+      if (entry === 'level') {
+        const delta = command === 'left' ? levels - 1 : 1;
+        return { state: { ...state, level: (state.level + delta) % levels }, start: null };
       }
-      const delta = command === 'left' ? levels - 1 : 1;
-      return { state: { ...state, level: (state.level + delta) % levels }, start: null };
+      if (entry === 'enemies') {
+        const modes = OPPONENT_MODES.length;
+        const delta = command === 'left' ? modes - 1 : 1;
+        return {
+          state: { ...state, opponents: (state.opponents + delta) % modes },
+          start: null,
+        };
+      }
+      return { state, start: null };
     }
     case 'confirm':
       return { state, start: MENU_ENTRIES[state.selected] === 'level' ? state.level : 0 };
@@ -110,19 +124,25 @@ export function drawMenu(
 
   // The menu only ever holds a valid level index.
   const chosen = levels[state.level] as Level;
-  const labels = ['Start campaign', `Level ${state.level + 1}: ${chosen.name}`];
+  // Likewise for the enemy mode.
+  const mode = OPPONENT_MODES[state.opponents] as OpponentMode;
+  const labels = [
+    'Start campaign',
+    `Level ${state.level + 1}: ${chosen.name}`,
+    `Enemies: ${OPPONENT_LABELS[mode]}`,
+  ];
   labels.forEach((label, i) => {
     const active = i === state.selected;
     ctx.font = font(26, active);
     ctx.fillStyle = active ? PALETTE.accent : PALETTE.text;
-    const text = active ? (i === 1 ? `◀  ${label}  ▶` : `▶  ${label}`) : label;
-    ctx.fillText(text, middle, 300 + i * 50);
+    const text = active ? (i === 0 ? `▶  ${label}` : `◀  ${label}  ▶`) : label;
+    ctx.fillText(text, middle, 285 + i * 50);
   });
 
   ctx.font = font(16);
   ctx.fillStyle = PALETTE.muted;
   const help = [
-    'W/S or arrows choose · A/D change level · Enter or click starts',
+    'W/S or arrows choose · A/D change level or enemies · Enter or click starts',
     'In the arena: WASD drive · mouse aims · click fires · Space drops a mine · P pauses',
     'Bullets bounce off walls and hit everyone, you included. Mines arm after a second.',
   ];

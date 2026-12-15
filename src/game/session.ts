@@ -8,15 +8,14 @@
  * `victory` after the last level); `playing` → `defeated` → same level again while lives remain,
  * else `gameover`; `victory` and `gameover` go back to the `menu`.
  *
- * Tank 0 is the human (driven by {@link PlayerInput}); every enemy is driven by the rule tier of
- * its chassis. Each attempt at a level has its own seed, `(level + 1) × 1000 + attempt`, so a
+ * Tank 0 is the human (driven by {@link PlayerInput}); the enemies are driven by the mode chosen
+ * in the menu: the rule tier of each chassis, or an evolved network on the `neuro` chassis. Each attempt at a level has its own seed, `(level + 1) × 1000 + attempt`, so a
  * level replays differently after a defeat but the same way in every browser. Losing both the
  * human tank and the last enemy in the same tick counts as a defeat.
  *
  * @packageDocumentation
  */
 
-import { brainForKind, createBot } from '../ai/bots.ts';
 import type { Level } from '../engine/level.ts';
 import { collectActions, matchStatus } from '../engine/match.ts';
 import type { Controller } from '../engine/match.ts';
@@ -29,6 +28,8 @@ import type { OverlayLine } from './hud.ts';
 import type { Command, PlayerInput } from './input.ts';
 import { drawMenu, INITIAL_MENU, updateMenu } from './menu.ts';
 import type { MenuState } from './menu.ts';
+import { enemyController, isNeural, OPPONENT_LABELS, OPPONENT_MODES } from './opponents.ts';
+import type { OpponentMode } from './opponents.ts';
 import { drawWorld } from './render.ts';
 import { CANVAS_HEIGHT, CANVAS_WIDTH, KIND_LABELS, PALETTE } from './theme.ts';
 import { applyView, fitView, IDENTITY_VIEW } from './view.ts';
@@ -51,9 +52,13 @@ export const MIN_SKIP_TICKS = 20;
  * "2 × Sentry, 1 × Rover": the enemy roster of a level.
  *
  * @param level - The level.
- * @returns The roster in order of first appearance.
+ * @param mode - Who drives the enemies.
+ * @returns The roster in order of first appearance; with networks, "3 × Neuro (Neural · Hard)".
  */
-export function roster(level: Level): string {
+export function roster(level: Level, mode: OpponentMode = 'rules'): string {
+  if (isNeural(mode)) {
+    return `${level.enemySpawns.length} × ${KIND_LABELS.neuro} (${OPPONENT_LABELS[mode]})`;
+  }
   const counts = new Map<string, number>();
   for (const spawn of level.enemySpawns) {
     const label = KIND_LABELS[spawn.kind];
@@ -100,6 +105,11 @@ export class Session {
     this.input = input;
   }
 
+  /** Who drives the enemies, as chosen in the menu. */
+  get opponents(): OpponentMode {
+    return OPPONENT_MODES[this.menu.opponents] as OpponentMode;
+  }
+
   /** The current level. */
   get level(): Level {
     return this.levels[this.levelIndex] as Level;
@@ -121,12 +131,13 @@ export class Session {
   private brief(): void {
     const level = this.level;
     const seed = (this.levelIndex + 1) * 1000 + this.attempt;
-    const world = createWorld(level, { seed });
+    const mode = this.opponents;
+    const world = createWorld(level, isNeural(mode) ? { seed, enemyKind: 'neuro' } : { seed });
     this.world = world;
     this.controllers = world.tanks.map((tank) =>
       tank.team === PLAYER_TEAM
         ? (_world, own) => this.input.playerAction(own, this.view)
-        : createBot(brainForKind(tank.kind), seed * 31 + tank.id),
+        : enemyController(mode, tank, seed * 31 + tank.id),
     );
     this.view = fitView(level, CANVAS_WIDTH, CANVAS_HEIGHT);
     this.effects.clear();
@@ -296,7 +307,7 @@ export class Session {
           color: PALETTE.accent,
           lines: [
             { text: level.name, color: PALETTE.text },
-            { text: `Enemies: ${roster(level)}` },
+            { text: `Enemies: ${roster(level, this.opponents)}` },
             { text: 'Click or press Enter to start' },
           ],
         };

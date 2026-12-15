@@ -1,0 +1,76 @@
+# The M4 training study on GitHub's free runners: every run of `pnpm experiments` (scripts/experiments.ts)
+# is an independent matrix job, so the whole study takes about as long as its longest run.
+# Training is deterministic, so a run gives the same champion here as on any machine; each job
+# uploads its run directory (progress.log, history, checkpoints, champions) plus runner.json.
+name: study
+
+on:
+  push:
+    branches: ['study/**']
+  workflow_dispatch:
+    inputs:
+      only:
+        description: 'Run only the experiments whose name starts with this prefix'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: study-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  list:
+    runs-on: ubuntu-latest
+    outputs:
+      names: ${{ steps.list.outputs.names }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+
+      - name: List the experiments
+        id: list
+        env:
+          ONLY: ${{ github.event.inputs.only }}
+        run: |
+          names=$(node scripts/experiments.ts --list | awk '{print $1}' | grep "^${ONLY}" | jq -R . | jq -cs .)
+          echo "names=$names" >> "$GITHUB_OUTPUT"
+          echo "$names"
+
+  train:
+    needs: list
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        name: ${{ fromJSON(needs.list.outputs.names) }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+
+      - name: Train ${{ matrix.name }}
+        run: node scripts/experiments.ts --only "${{ matrix.name }}"
+
+      - name: Record the runner
+        if: always()
+        run: |
+          mkdir -p "data/runs/${{ matrix.name }}"
+          node -e "const os=require('node:os');console.log(JSON.stringify({cpu:os.cpus()[0]?.model,cores:os.availableParallelism(),memoryGiB:Math.round(os.totalmem()/2**30),node:process.version,os:os.platform()+' '+os.release(),commit:process.env.GITHUB_SHA},null,2))" > "data/runs/${{ matrix.name }}/runner.json"
+
+      - name: Upload the run
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.name }}
+          path: data/runs/${{ matrix.name }}
+          retention-days: 7

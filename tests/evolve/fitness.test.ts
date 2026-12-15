@@ -45,7 +45,8 @@ describe('matchScore', () => {
 
   it('punishes friendly fire and self-destruction, firing earns nothing', () => {
     const base = stats({ outcome: 'win' });
-    expect(matchScore({ ...base, friendlyKills: 1 })).toBeCloseTo(0.25, 12);
+    // A friendly kill wipes out a win and more.
+    expect(matchScore({ ...base, friendlyKills: 1 })).toBeCloseTo(-0.5, 12);
     expect(matchScore({ ...base, selfKills: 1 })).toBeCloseTo(0.5, 12);
     expect(matchScore({ ...base, shots: 40 })).toBe(matchScore(base));
   });
@@ -58,7 +59,10 @@ describe('fitness and tally', () => {
       stats({ outcome: 'loss', ticks: 200, friendlyKills: 1, selfKills: 1 }),
       stats({}),
     ];
-    expect(fitness(matches)).toBeCloseTo((1 - 1.25 + 0.2) / 3, 12);
+    expect(fitness(matches)).toBeCloseTo((1 - 2 + 0.2) / 3, 12);
+    const lenient = { ...FITNESS_WEIGHTS, friendlyKill: 0, selfKill: 0 };
+    expect(fitness(matches, lenient)).toBeCloseTo(1.2 / 3, 12);
+    expect(matchScore(stats({ outcome: 'win' }), { ...lenient, win: 3 })).toBe(3);
     expect(tally(matches)).toEqual({
       wins: 1,
       draws: 1,

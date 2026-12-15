@@ -70,7 +70,7 @@ describe('neural policies', () => {
         shape: fewOutputs,
         weights: new Float64Array(parameterCount(fewOutputs)),
       }),
-    ).toThrow(/32 inputs to 5 outputs/);
+    ).toThrow(/33 inputs to 5 outputs/);
   });
 });
 

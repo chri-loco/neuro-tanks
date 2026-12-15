@@ -106,6 +106,22 @@ describe('traceShot', () => {
     expect(short.points[1]?.x).toBeCloseTo(100 + MUZZLE_OFFSET + 50, 9);
   });
 
+  it('traces where a miss would end when passing through opponents', () => {
+    const world = makeWorld(ROW);
+    place(world, 1, 100, 100);
+    place(world, 0, 220, 100);
+    const shooter = place(world, 2, 380, 100, PI);
+    expect(traceShot(world, shooter)).toMatchObject({ target: 'enemy', tankId: 0 });
+    expect(traceShot(world, shooter, { throughOpponents: true })).toMatchObject({
+      target: 'ally',
+      tankId: 1,
+    });
+    tank(world, 1).alive = false;
+    expect(traceShot(world, shooter, { throughOpponents: true, maxBounces: 0 }).target).toBe(
+      'none',
+    );
+  });
+
   it('ignores dead tanks and tanks behind the muzzle', () => {
     const world = makeWorld(ROW);
     const shooter = place(world, 0, 200, 100, 0);

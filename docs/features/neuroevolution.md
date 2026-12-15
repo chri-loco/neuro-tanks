@@ -22,20 +22,22 @@ flowchart LR
 A network sees a fixed vector of 32 named inputs, in seven groups, each value scaled to about
 [-1, 1]. `SENSORS` lists them in order; `groupOffset` gives where a group starts.
 
-| Group      | Inputs | Meaning                                                                                                                                                                       |
-| ---------- | ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `rays`     | 8      | Closeness of the nearest tile that stops a tank (wall, ditch, crate), in 8 world directions: 0 = nothing within 320 units, 1 = touching. Uses `castRay` with `blocksTank`.    |
-| `self`     | 4      | Turret direction (cos, sin), gun ready (cooldown over and a bullet slot free), share of mines in hand.                                                                        |
-| `opponent` | 6      | Nearest opponent **in line of sight**, else the last one seen while the 3 s memory lasts: visible flag, freshness, relative position, turret error toward it (sin, cos).      |
-| `aim`      | 3      | The engine's trace of a shot fired now, bounces included: it reaches an opponent the network may know about, an ally, or the shooter itself.                                  |
-| `ally`     | 3      | Nearest living ally: present flag and relative position (allies always know where each other are).                                                                            |
-| `threat`   | 5      | The most urgent bullet on course (straight path, within 45 ticks): urgency, relative position, direction. Every bullet counts, own and allies' included: friendly fire is on. |
-| `mine`     | 3      | Push away from nearby mines (every mine, own included) and whether one of them is armed.                                                                                      |
+| Group      | Inputs | Meaning                                                                                                                                                                                                                                                  |
+| ---------- | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `rays`     | 8      | Closeness of the nearest tile that stops a tank (wall, ditch, crate), in 8 world directions: 0 = nothing within 320 units, 1 = touching. Uses `castRay` with `blocksTank`.                                                                               |
+| `self`     | 4      | Turret direction (cos, sin), gun ready (cooldown over and a bullet slot free), share of mines in hand.                                                                                                                                                   |
+| `opponent` | 6      | Nearest opponent **in line of sight**, else the last one seen while the 3 s memory lasts: visible flag, freshness, relative position, turret error toward it (sin, cos).                                                                                 |
+| `aim`      | 4      | The engine's trace of a shot fired now, bounces included: it reaches an opponent the network may know about, an ally, or the shooter itself; plus `traceMiss`: the same shot, had it passed through every opponent, would end on an ally or the shooter. |
+| `ally`     | 3      | Nearest living ally: present flag and relative position (allies always know where each other are).                                                                                                                                                       |
+| `threat`   | 5      | The most urgent bullet on course (straight path, within 45 ticks): urgency, relative position, direction. Every bullet counts, own and allies' included: friendly fire is on.                                                                            |
+| `mine`     | 3      | Push away from nearby mines (every mine, own included) and whether one of them is armed.                                                                                                                                                                 |
 
 **Honesty.** The sensors never leak what the tank could not see. The opponent group is zero when
 nothing is in sight and the memory has expired. The `aim` trace reports an opponent only if it is
 visible, or if the shot passes near where it was last seen: a bank shot around a corner counts
-only once the network has seen the target there. `tests/ai/sensors.test.ts` moves a hidden
+only once the network has seen the target there. `traceMiss` ignores opponents altogether (it is
+`traceShot` with `throughOpponents`), so it depends only on walls, allies and the shooter: it tells
+the network that a missed or dodged shot would come back on its own side. `tests/ai/sensors.test.ts` moves a hidden
 opponent to several places behind a wall and asserts the whole input vector does not change.
 
 **Why pre-digested inputs.** The trace, the threat and the mine push are the same helpers the rule
@@ -48,7 +50,7 @@ after reading.
 
 ## The network — `src/ai/mlp.ts`
 
-A multilayer perceptron with a shape `{ inputs, hidden[], outputs }`; the default is 32 → 16 → 5
+A multilayer perceptron with a shape `{ inputs, hidden[], outputs }`; the default is 33 → 16 → 5
 (613 parameters). Weights are one flat `Float64Array`, stored neuron by neuron: each neuron's bias,
 then its incoming weights. `neuronSpans` returns the `[start, length]` of every neuron, which the
 crossover uses to swap whole neurons.
@@ -73,12 +75,12 @@ A `Policy` creates a fresh `Controller` per tank and per match, so a rule bot's 
 network's senses never carry over. `rulePolicy(brain)` wraps a rule bot; `neuralPolicy(name,
 genome, disabled)` wraps a network. `decodeAction` maps the five outputs: move X, move Y and turret
 rate are used as they are (already in [-1, 1]); fire and mine trigger when their output is above 0.
-`neuralController` refuses a network that does not take 32 inputs and give 5 outputs.
+`neuralController` refuses a network that does not take 33 inputs and give 5 outputs.
 
 ## Levels — `src/evolve/levels.ts`
 
-Three separate folders: `levels/train` (8 duels, 4 team levels), `levels/validation` (2 + 1),
-`levels/test` (3 + 2). Networks train only on `train`; the champion is chosen on `validation`;
+Three separate folders: `levels/train` (16 duels, 8 team levels), `levels/validation` (5 + 3),
+`levels/test` (6 + 3). Networks train only on `train`; the champion is chosen on `validation`;
 M4 measures win rates only on `test`, which no run ever sees. All are 18 × 12 arenas whose
 obstacles are point-symmetric (neither side gets better cover) and whose spawns are all reachable;
 team levels put 2 or 3 networks against one stand-in. `loadLevels(root, split)` reads a folder in
@@ -110,14 +112,25 @@ Per match, for the networks' side:
 | draw          | 0.2                                                                    |
 | loss          | 0                                                                      |
 | approach      | up to 0.1 for getting close to the stand-in (`1 − closest / 600`)      |
-| friendly kill | −0.75 each                                                             |
+| friendly kill | −1.5 each                                                              |
 | self kill     | −0.5 each                                                              |
 
 Fitness is the mean over the generation's matches. Firing earns nothing by itself (spraying
 bullets is not rewarded, and with bounces it often kills allies). The approach term gets a random
 first generation looking for the opponent but can never outweigh a win; a draw is below any win, so
-hiding until the timeout never pays as well as winning. `tally` counts outcomes, friendly fire and
-ticks for logs and reports.
+hiding until the timeout never pays as well as winning. A friendly kill costs more than a win
+gives, so killing an ally on the way to a win never pays. `tally` counts outcomes, friendly fire
+and ticks for logs and reports.
+
+The weights (`FitnessWeights`, default `FITNESS_WEIGHTS`) are part of a run's configuration, so a
+checkpoint cannot be resumed under different weights.
+
+**Why −1.5 and not −0.75.** The first runs used −0.75. Measured on the validation team level
+(3 networks), their champion destroyed 0.42 allies per match against 0.12 on the training team
+levels, and more than half of the matches with a friendly kill were still won: with a win worth 1,
+an ally was a price worth paying, and the habit did not carry over to new layouts. The penalty was
+doubled and four 3-network team levels were added to the training set (see
+[design-decisions.md](../design-decisions.md)).
 
 ## Curriculum — `src/evolve/curriculum.ts`
 
@@ -127,6 +140,14 @@ when its elites win at least 70% of their matches in a generation. Every individ
 generation plays the **same** scenarios (`drawScenarios`: random level of the stage, fresh seed),
 so fitness differences come from the networks and not from easier draws. `stagesFor` applies the
 ablations: no curriculum → only the last stage; no teams → the team stage is dropped.
+
+**Rehearsal.** From the Rover on, each scenario is, with probability `REHEARSAL_SHARE` (0.5),
+against a bot of an earlier stage (`Stage.rehearse`: Sentry; then Sentry and Rover; then Sentry,
+Rover and Lancer). Without it the population forgot the earlier bots: a champion trained against
+the Warden alone at the end won 39% of its validation matches against the Warden but only 6%
+against the Sentry, with 71% draws, because it no longer went to find a turret that never moves.
+`drawScenarios(..., rehearsal = false)` is the `--no-rehearsal` ablation. `RULE_TIERS` lists the
+four rule-bot tiers, the opponents of validation and of the test levels.
 
 ## Genetic algorithm — `src/evolve/ga.ts`
 
@@ -162,7 +183,8 @@ as a worker thread.
 
 `TrainConfig` holds everything that changes what a run computes: seed, generations, GA parameters,
 hidden layers, matches per network per generation (8), tick limit (1800 = 30 s), validation and
-champion cadence, curriculum and team switches, disabled sensor groups, the advance threshold.
+champion cadence, curriculum, rehearsal and team switches, disabled sensor groups, the advance threshold and
+the fitness weights.
 `DEFAULT_TRAIN` is the default run; `networkShape` builds the network shape; `sameConfig` compares
 two configurations ignoring `generations`, so a run can be extended but never resumed under
 different settings.
@@ -194,8 +216,9 @@ history record and the progress line and saves the checkpoint.
 
 **Validation picks the champion, not training fitness.** Training fitness is measured on the very
 matches the population was selected on, so the best value of a generation is optimistic.
-`validationSpecs` builds a fixed set (every validation level × 8 seeds, against the Warden); the
-best validation score so far becomes `best.json`. Even so, the best of many validations is itself
+`validationSpecs` builds a fixed set (every validation level × every rule-bot tier × 8 seeds, the
+same opponent mix as the test levels); the best validation score so far becomes `best.json`.
+Validating against the Warden alone picked champions that had forgotten the weaker bots. Even so, the best of many validations is itself
 optimistic: the honest number is the test-level win rate of M4.
 
 A progress line (`formatProgress`, `formatDuration`) looks like:

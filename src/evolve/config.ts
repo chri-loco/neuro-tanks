@@ -4,7 +4,7 @@
  * @remarks
  * Everything that changes what a run computes is here, so a checkpoint can refuse to resume under
  * a different configuration ({@link sameConfig}) and every result can say how it was produced.
- * The ablations of M4 are flags of this object: `curriculum`, `teams`, `disabled`, the GA's
+ * The ablations of M4 are flags of this object: `curriculum`, `rehearsal`, `teams`, `disabled`, the GA's
  * `crossoverRate`, `population` and `sigma`.
  *
  * @packageDocumentation
@@ -15,6 +15,8 @@ import type { MlpShape } from '../ai/mlp.ts';
 import { SENSOR_COUNT } from '../ai/sensors.ts';
 import type { SensorGroup } from '../ai/sensors.ts';
 import { ADVANCE_AT } from './curriculum.ts';
+import { FITNESS_WEIGHTS } from './fitness.ts';
+import type { FitnessWeights } from './fitness.ts';
 import { DEFAULT_GA } from './ga.ts';
 import type { GaConfig } from './ga.ts';
 
@@ -34,18 +36,22 @@ export interface TrainConfig {
   readonly maxTicks: number;
   /** Validate the generation's best every this many generations (and at the end). */
   readonly validateEvery: number;
-  /** Seeds per validation level. */
+  /** Seeds per validation level and rule-bot tier. */
   readonly validationSeeds: number;
   /** Save the generation's best as a champion snapshot every this many generations. */
   readonly championEvery: number;
   /** Walk the curriculum (`false`: start at the last stage). */
   readonly curriculum: boolean;
+  /** Mix the bots of earlier stages into later ones. */
+  readonly rehearsal: boolean;
   /** Use team levels. */
   readonly teams: boolean;
   /** Sensor groups forced to zero. */
   readonly disabled: readonly SensorGroup[];
   /** Mean elite win rate that advances the curriculum. */
   readonly advanceAt: number;
+  /** Weights of the fitness terms. */
+  readonly fitness: FitnessWeights;
 }
 
 /** Defaults of `scripts/train.ts`. */
@@ -60,9 +66,11 @@ export const DEFAULT_TRAIN: TrainConfig = {
   validationSeeds: 8,
   championEvery: 10,
   curriculum: true,
+  rehearsal: true,
   teams: true,
   disabled: [],
   advanceAt: ADVANCE_AT,
+  fitness: FITNESS_WEIGHTS,
 };
 
 /**

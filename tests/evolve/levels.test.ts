@@ -18,7 +18,7 @@ afterAll(() => {
 describe('loadLevels', () => {
   it('loads the three splits in file order, with no level in two of them', () => {
     const sets = SPLITS.map((split) => loadLevels('.', split));
-    expect(sets.map((levels) => levels.length)).toEqual([12, 3, 5]);
+    expect(sets.map((levels) => levels.length)).toEqual([24, 8, 9]);
     const ids = sets.flat().map((level) => level.id);
     expect(new Set(ids).size).toBe(ids.length);
     sets.forEach((levels, k) => {

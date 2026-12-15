@@ -167,3 +167,37 @@ export function playScenario(policy: Policy, scenario: Scenario): MatchStats {
     closest,
   };
 }
+
+/**
+ * Play two policies against each other on a duel level, both on the `neuro` chassis.
+ *
+ * @remarks
+ * Used for the cross-play matrix of the in-game difficulties: `first` drives the `P` spawn and
+ * `second` the `E` spawn. On a point-symmetric level, playing every seed twice with the sides
+ * swapped cancels any advantage of a spawn.
+ *
+ * @param first - Drives tank 0.
+ * @param second - Drives the enemy spawn(s).
+ * @param level - The arena.
+ * @param seed - World seed.
+ * @param maxTicks - Ticks after which the match is a draw.
+ * @returns The outcome for `first`.
+ */
+export function playDuel(
+  first: Policy,
+  second: Policy,
+  level: Level,
+  seed: number,
+  maxTicks: number,
+): Outcome {
+  const world = createWorld(level, { seed, playerKind: 'neuro', enemyKind: 'neuro' });
+  const controllers: Controller[] = world.tanks.map((tank) =>
+    tank.team === PLAYER_TEAM ? first.create(seed * 7 + 1) : second.create(seed * 7 + 2 + tank.id),
+  );
+  let status = matchStatus(world);
+  while (!status.over && world.tick < maxTicks) {
+    step(world, collectActions(world, controllers));
+    status = matchStatus(world);
+  }
+  return status.winner === PLAYER_TEAM ? 'win' : status.over ? 'loss' : 'draw';
+}

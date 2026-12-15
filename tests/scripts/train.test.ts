@@ -125,6 +125,7 @@ describe('parseTrainArgs', () => {
       '--validation-seeds=4',
       '--champion-every=25',
       '--no-curriculum',
+      '--no-rehearsal',
       '--no-teams',
       '--disable=rays,ally',
       '--workers=2',
@@ -152,6 +153,7 @@ describe('parseTrainArgs', () => {
       validationSeeds: 4,
       championEvery: 25,
       curriculum: false,
+      rehearsal: false,
       teams: false,
       disabled: ['rays', 'ally'],
     });
@@ -185,7 +187,7 @@ describe('main', () => {
     expect(lines[0]).toContain('new run');
     expect(lines.filter((line) => line.startsWith('gen '))).toHaveLength(2);
     expect(lines.at(-1)).toMatch(
-      /^done: 2 generations; best on validation from generation 2: score -?\d+\.\d\d, win \d+% vs warden$/,
+      /^done: 2 generations; best on validation from generation 2: score -?\d+\.\d\d, win \d+% against every tier$/,
     );
   });
 
