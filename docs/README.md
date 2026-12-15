@@ -14,7 +14,9 @@ quickstart; these pages explain the logic.
 
 ## Features
 
-Feature pages (`features/<name>.md`) are added with the milestone that builds each feature.
+| Page                                     | Milestone                                                                                                                                                          |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| [features/engine.md](features/engine.md) | M1: deterministic simulation, tiles, chassis, bouncing bullets, mines, friendly fire, simultaneous hits, levels as JSON, state hash, replays, rays and shot traces |
 
 ## Rule
 

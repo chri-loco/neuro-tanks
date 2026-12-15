@@ -7,6 +7,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 
 ### Added
 
+- M1 engine (`src/engine/`): deterministic 60 Hz simulation with own trigonometry, levels as
+  validated JSON (walls, ditches, crates), six chassis, world-frame tank movement with circle
+  collisions, bouncing bullets with per-chassis bounce limits, mines (arming, proximity, fuse,
+  chained blasts that clear crates), friendly fire with kill attribution (enemy, friendly, self),
+  simultaneous hit resolution with swept bullet clashes, 64-bit state hash, match runner with
+  pluggable controllers, replays verified by hash, grid raycasts, line of sight and bounce-aware
+  shot traces. A random 453-tick match has a pinned final hash checked on Windows and Linux.
 - M0 scaffolding: pnpm 12 project (Node 26 LTS running TypeScript natively), TypeScript 6 strict,
   Vite build, placeholder title screen on a Canvas (`src/game/main.ts`), seeded deterministic RNG
   for the engine (`src/engine/rng.ts`, sfc32, golden values pinned in the tests).
