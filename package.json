@@ -24,7 +24,9 @@
     "difficulties": "node scripts/difficulties.ts",
     "test": "vitest run",
     "test:cov": "vitest run --coverage",
-    "check": "pnpm typecheck && pnpm lint && pnpm depcruise && pnpm test:cov"
+    "check": "pnpm typecheck && pnpm lint && pnpm depcruise && pnpm test:cov",
+    "check-readme": "node scripts/check-readme.ts",
+    "gif": "node scripts/gif.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
@@ -37,6 +39,7 @@
     "eslint-plugin-jsdoc": "^65.8.2",
     "globals": "^17.15.0",
     "jsdom": "^31.3.0",
+    "playwright": "^1.66.0",
     "prettier": "^3.10.3",
     "typescript": "~6.0.3",
     "typescript-eslint": "^8.75.0",

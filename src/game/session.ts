@@ -8,7 +8,8 @@
  * `victory` after the last level); `playing` → `defeated` → same level again while lives remain,
  * else `gameover`; `victory` and `gameover` go back to the `menu`.
  *
- * Tank 0 is the human (driven by {@link PlayerInput}); the enemies are driven by the mode chosen
+ * Tank 0 is the human (driven by {@link PlayerInput}), or, in the demo, a rule-bot pilot (a
+ * {@link Policy}) that plays in the human's place; the enemies are driven by the mode chosen
  * in the menu: the rule tier of each chassis, or an evolved network on the `neuro` chassis. Each attempt at a level has its own seed, `(level + 1) × 1000 + attempt`, so a
  * level replays differently after a defeat but the same way in every browser. Losing both the
  * human tank and the last enemy in the same tick counts as a defeat.
@@ -16,6 +17,7 @@
  * @packageDocumentation
  */
 
+import type { Policy } from '../ai/policy.ts';
 import type { Level } from '../engine/level.ts';
 import { collectActions, matchStatus } from '../engine/match.ts';
 import type { Controller } from '../engine/match.ts';
@@ -93,16 +95,20 @@ export class Session {
   private readonly levels: readonly Level[];
   /** Where commands and the human's actions come from. */
   private readonly input: PlayerInput;
+  /** Who drives the player's tank instead of the human, or `null`. */
+  private readonly pilot: Policy | null;
 
   /**
    * Create a session at the title menu.
    *
    * @param levels - The campaign (at least one level).
    * @param input - Keyboard and mouse, or a scripted stand-in in tests.
+   * @param pilot - A policy that drives the player's tank (the demo), or `null` for the human.
    */
-  constructor(levels: readonly Level[], input: PlayerInput) {
+  constructor(levels: readonly Level[], input: PlayerInput, pilot: Policy | null = null) {
     this.levels = levels;
     this.input = input;
+    this.pilot = pilot;
   }
 
   /** Who drives the enemies, as chosen in the menu. */
@@ -134,11 +140,15 @@ export class Session {
     const mode = this.opponents;
     const world = createWorld(level, isNeural(mode) ? { seed, enemyKind: 'neuro' } : { seed });
     this.world = world;
-    this.controllers = world.tanks.map((tank) =>
-      tank.team === PLAYER_TEAM
+    const pilot = this.pilot;
+    this.controllers = world.tanks.map((tank) => {
+      if (tank.team !== PLAYER_TEAM) {
+        return enemyController(mode, tank, seed * 31 + tank.id);
+      }
+      return pilot === null
         ? (_world, own) => this.input.playerAction(own, this.view)
-        : enemyController(mode, tank, seed * 31 + tank.id),
-    );
+        : pilot.create(seed * 31 + tank.id);
+    });
     this.view = fitView(level, CANVAS_WIDTH, CANVAS_HEIGHT);
     this.effects.clear();
     this.enter('briefing');
@@ -217,6 +227,24 @@ export class Session {
   }
 
   /**
+   * Start a run at a level against the given enemies, as the menu does.
+   *
+   * @param levelIndex - 0-based level.
+   * @param opponents - Who drives the enemies.
+   */
+  start(levelIndex: number, opponents: OpponentMode): void {
+    this.menu = {
+      ...this.menu,
+      level: levelIndex,
+      opponents: OPPONENT_MODES.indexOf(opponents),
+    };
+    this.levelIndex = levelIndex;
+    this.lives = START_LIVES;
+    this.attempt = 0;
+    this.brief();
+  }
+
+  /**
    * The menu: apply commands, start a run when an entry is confirmed.
    *
    * @param commands - This tick's commands.
@@ -226,10 +254,7 @@ export class Session {
       const { state, start } = updateMenu(this.menu, command, this.levels.length);
       this.menu = state;
       if (start !== null) {
-        this.levelIndex = start;
-        this.lives = START_LIVES;
-        this.attempt = 0;
-        this.brief();
+        this.start(start, this.opponents);
         return;
       }
     }

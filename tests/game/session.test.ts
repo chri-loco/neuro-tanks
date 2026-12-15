@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { rulePolicy } from '../../src/ai/policy.ts';
 import type { Level } from '../../src/engine/level.ts';
 import { IDLE } from '../../src/engine/types.ts';
 import type { Action, Tank } from '../../src/engine/types.ts';
@@ -321,5 +322,36 @@ describe('Session: render', () => {
     );
     run(session, input, RESULT_TICKS);
     expect(drawn(session)).toEqual(expect.arrayContaining(['GAME OVER', 'Reached level 1 of 2']));
+  });
+});
+
+describe("a pilot in the player's seat", () => {
+  it("drives the player's tank instead of the input, from start()", () => {
+    const input = new ScriptedInput();
+    let asked = 0;
+    input.playerAction = (): Action => {
+      asked++;
+      return IDLE;
+    };
+    const session = new Session(LEVELS, input, rulePolicy('warden'));
+    session.start(1, 'rules');
+    expect([session.mode, session.levelIndex, session.opponents]).toEqual(['briefing', 1, 'rules']);
+    expect(session.menu.level).toBe(1);
+    run(session, input, BRIEFING_TICKS);
+    const pose = (): string => {
+      const tank = session.world?.tanks[0];
+      return tank === undefined ? '' : [tank.x, tank.y, tank.hull, tank.turret].join(',');
+    };
+    const before = pose();
+    run(session, input, 120);
+    expect(asked).toBe(0);
+    expect(pose()).not.toBe(before);
+  });
+
+  it('start() picks the enemies as the menu does', () => {
+    const { session } = setup();
+    session.start(0, 'hard');
+    expect(session.opponents).toBe('hard');
+    expect(session.menu.opponents).toBe(3);
   });
 });

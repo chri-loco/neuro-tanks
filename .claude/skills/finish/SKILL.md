@@ -59,9 +59,11 @@ Run the `/uat` skill. It saves `docs/uat/<milestone>.md` and prints the checklis
 
 ## 6. Commit and merge (milestones)
 
-Exactly one commit per milestone on the feature branch, then merge into `main`:
+Exactly one commit per milestone on the feature branch (the step WIP commits are squashed into
+it), then merge into `main`:
 
 ```bash
+git reset --soft main   # squash the WIP commits of the branch; the changes stay staged
 git add -A
 git commit -m "<type>(<scope>): <summary> (M<n>)" -m "<body: what and why>" -m "<Co-Authored-By trailer required by Claude Code>"
 git switch main

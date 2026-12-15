@@ -155,3 +155,20 @@ the `neuro` chassis and its own copy of the network (`enemyController`), exactly
 the briefing reads e.g. "3 × Neuro (Neural · Hard)". The campaign levels (24 × 16) are larger than
 the training arenas (18 × 12) and were never used in training or evaluation, so how the networks
 play there is not part of the measured results.
+
+## The README check — `scripts/check-readme.ts`
+
+Every number in the README is a **claim**: a phrase rendered from one result file with the README's
+own wording (`CLAIMS`: the headline, each row of the results table, the seed spread, the ablations,
+the difficulties, the throughput). `pnpm check-readme` loads `main.json`, `ablations.json`,
+`difficulties.json` and `throughput.json`, normalises the README (blockquote markers dropped,
+whitespace collapsed, so line wraps and table padding do not matter) and reports:
+
+- a rendered phrase missing from the README: a number drifted after a re-run, or was typed by hand;
+- a result file the README does not link (`(evals/results/<file>)`);
+- a forbidden phrase (`TBD`, `work in progress`).
+
+Exit code 0 when in sync, 1 when not, 2 on arguments or result files it cannot read or render (a
+missing baseline, ablation group or difficulty names itself). Its test runs it on the real README
+and results, so CI fails as soon as they disagree. After a new `pnpm eval`, update the README
+phrases the check names, then run it again.
