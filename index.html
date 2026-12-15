@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="A top-down tank game whose enemies are neural networks evolved with a genetic algorithm."
+    />
+    <title>neuro-tanks</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: #060b16;
+      }
+      body {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      canvas#game {
+        max-width: 100vw;
+        max-height: 100vh;
+        aspect-ratio: 3 / 2;
+        image-rendering: crisp-edges;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="game" width="960" height="640">A canvas-capable browser is needed.</canvas>
+    <script type="module">
+      import { boot } from './src/game/main.ts';
+      boot(document);
+    </script>
+  </body>
+</html>
