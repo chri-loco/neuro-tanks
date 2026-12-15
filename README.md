@@ -87,7 +87,8 @@ pnpm check               # typecheck, lint, layer rules, tests with 100% coverag
 ```
 
 Open http://localhost:5173/?demo=3 to watch the Warden rule bot play level 3 against the Hard
-networks (`?demo=<level>&enemies=easy|medium|hard|rules`).
+networks (`?demo=<level>&enemies=easy|medium|hard|rules`). Press Q to leave the demo: the next
+run from the menu is yours.
 
 ## Reproduce the numbers
 

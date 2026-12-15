@@ -114,6 +114,18 @@ function wipe(session: Session, player: boolean): void {
   }
 }
 
+/**
+ * Text drawn by one render.
+ *
+ * @param session - The session.
+ * @returns The texts.
+ */
+function drawn(session: Session): string[] {
+  const rec = fakeContext();
+  session.render(rec.ctx);
+  return rec.texts();
+}
+
 describe('roster', () => {
   it('counts the enemies by chassis, in order of appearance', () => {
     expect(roster(LEVELS[1] as Level)).toBe('1 × Sentry, 1 × Rover');
@@ -269,18 +281,6 @@ describe('Session: playing', () => {
 });
 
 describe('Session: render', () => {
-  /**
-   * Text drawn by one render.
-   *
-   * @param session - The session.
-   * @returns The texts.
-   */
-  function drawn(session: Session): string[] {
-    const rec = fakeContext();
-    session.render(rec.ctx);
-    return rec.texts();
-  }
-
   it('draws the menu, then each banner over the arena', () => {
     const { session, input } = setup();
     expect(drawn(session)).toContain('NEURO TANKS');
@@ -346,6 +346,42 @@ describe("a pilot in the player's seat", () => {
     run(session, input, 120);
     expect(asked).toBe(0);
     expect(pose()).not.toBe(before);
+  });
+
+  it('hands the tank back to the human once Q reaches the menu, from any screen', () => {
+    for (const ticks of [1, BRIEFING_TICKS + 30]) {
+      const input = new ScriptedInput();
+      let asked = 0;
+      input.playerAction = (): Action => {
+        asked++;
+        return IDLE;
+      };
+      const session = new Session(LEVELS, input, rulePolicy('warden'));
+      session.start(0, 'rules');
+      expect(session.demo).toBe(true);
+      run(session, input, ticks);
+      expect(drawn(session).some((t) => t.startsWith('Demo:') || t.startsWith('DEMO'))).toBe(true);
+      run(session, input, 1, 'quit');
+      expect([session.mode, session.demo]).toEqual(['menu', false]);
+      // The next run from the menu is the human's.
+      run(session, input, 1, 'confirm');
+      expect(drawn(session)).toContain('Click or press Enter to start');
+      run(session, input, BRIEFING_TICKS + 5);
+      expect(asked).toBeGreaterThan(0);
+      expect(drawn(session).some((t) => t.startsWith('WASD'))).toBe(true);
+    }
+  });
+
+  it('drops the pilot when a demo run ends at the menu by itself', () => {
+    const input = new ScriptedInput();
+    const session = new Session(LEVELS, input, rulePolicy('warden'));
+    session.start(0, 'rules');
+    session.mode = 'gameover';
+    run(session, input, 1, 'confirm');
+    expect(session.mode).toBe('gameover');
+    run(session, input, MIN_SKIP_TICKS);
+    run(session, input, 1, 'confirm');
+    expect([session.mode, session.demo]).toEqual(['menu', false]);
   });
 
   it('start() picks the enemies as the menu does', () => {

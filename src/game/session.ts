@@ -9,7 +9,8 @@
  * else `gameover`; `victory` and `gameover` go back to the `menu`.
  *
  * Tank 0 is the human (driven by {@link PlayerInput}), or, in the demo, a rule-bot pilot (a
- * {@link Policy}) that plays in the human's place; the enemies are driven by the mode chosen
+ * {@link Policy}) that plays in the human's place until the session first reaches the menu: from
+ * there on the human drives; the enemies are driven by the mode chosen
  * in the menu: the rule tier of each chassis, or an evolved network on the `neuro` chassis. Each attempt at a level has its own seed, `(level + 1) × 1000 + attempt`, so a
  * level replays differently after a defeat but the same way in every browser. Losing both the
  * human tank and the last enemy in the same tick counts as a defeat.
@@ -95,8 +96,8 @@ export class Session {
   private readonly levels: readonly Level[];
   /** Where commands and the human's actions come from. */
   private readonly input: PlayerInput;
-  /** Who drives the player's tank instead of the human, or `null`. */
-  private readonly pilot: Policy | null;
+  /** Who drives the player's tank instead of the human, or `null`; dropped at the menu. */
+  private pilot: Policy | null;
 
   /**
    * Create a session at the title menu.
@@ -116,17 +117,26 @@ export class Session {
     return OPPONENT_MODES[this.menu.opponents] as OpponentMode;
   }
 
+  /** Whether a pilot drives the player's tank (the demo). */
+  get demo(): boolean {
+    return this.pilot !== null;
+  }
+
   /** The current level. */
   get level(): Level {
     return this.levels[this.levelIndex] as Level;
   }
 
   /**
-   * Switch mode and reset the mode timer.
+   * Switch mode and reset the mode timer. Reaching the menu ends the demo: the pilot leaves the
+   * player's seat, so the next run is the human's.
    *
    * @param mode - The new mode.
    */
   private enter(mode: Mode): void {
+    if (mode === 'menu') {
+      this.pilot = null;
+    }
     this.mode = mode;
     this.modeTicks = 0;
   }
@@ -172,6 +182,10 @@ export class Session {
   tick(): void {
     const commands = this.input.takeCommands();
     this.modeTicks += 1;
+    if (this.demo && commands.includes('quit')) {
+      // Q leaves the demo from any screen; the menu hands the tank to the human.
+      this.enter('menu');
+    }
     switch (this.mode) {
       case 'menu':
         this.tickMenu(commands);
@@ -309,6 +323,7 @@ export class Session {
       levels: this.levels.length,
       name: this.level.name,
       lives: this.lives,
+      demo: this.demo,
     });
     const overlay = this.overlay(world);
     if (overlay !== null) {
@@ -333,7 +348,11 @@ export class Session {
           lines: [
             { text: level.name, color: PALETTE.text },
             { text: `Enemies: ${roster(level, this.opponents)}` },
-            { text: 'Click or press Enter to start' },
+            {
+              text: this.demo
+                ? 'Demo: a rule bot drives your tank. Q for the menu, then play yourself'
+                : 'Click or press Enter to start',
+            },
           ],
         };
       case 'paused':

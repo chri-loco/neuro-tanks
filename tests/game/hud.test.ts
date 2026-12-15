@@ -39,6 +39,15 @@ describe('drawHud', () => {
     const bar = rec.calls.filter((c) => c.name === 'fillRect').at(-1);
     expect(bar?.args[2]).toBe(40);
   });
+
+  it('replaces the controls hint with a demo notice when a rule bot drives', () => {
+    const world = makeWorld(MIXED);
+    const rec = fakeContext();
+    drawHud(rec.ctx, world, { level: 1, levels: 1, name: 'X', lives: 1, demo: true });
+    const texts = rec.texts();
+    expect(texts).toContain('DEMO · a rule bot drives your tank · Q menu, then play');
+    expect(texts.some((t) => t.startsWith('WASD'))).toBe(false);
+  });
 });
 
 describe('drawOverlay', () => {
