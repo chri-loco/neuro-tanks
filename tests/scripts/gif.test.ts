@@ -223,5 +223,5 @@ describe('DEFAULT_DEPS', () => {
     } finally {
       await capture.close();
     }
-  }, 120_000);
+  }, 180_000);
 });

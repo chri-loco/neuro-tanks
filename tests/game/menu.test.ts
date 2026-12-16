@@ -34,7 +34,8 @@ describe('updateMenu', () => {
     expect(updateMenu({ ...INITIAL_MENU, selected: 2, level: 5 }, 'confirm', 12).start).toBe(0);
   });
 
-  it('ignores pause and quit', () => {
+  it('ignores pause, quit and mute', () => {
+    expect(updateMenu(INITIAL_MENU, 'mute', 12)).toEqual({ state: INITIAL_MENU, start: null });
     expect(updateMenu(INITIAL_MENU, 'pause', 12)).toEqual({ state: INITIAL_MENU, start: null });
     expect(updateMenu(INITIAL_MENU, 'quit', 12)).toEqual({ state: INITIAL_MENU, start: null });
   });

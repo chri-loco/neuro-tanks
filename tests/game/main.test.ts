@@ -2,9 +2,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { CaptureHandle } from '../../src/game/demo.ts';
-import { boot } from '../../src/game/main.ts';
+import { boot, createAudio, storageOf } from '../../src/game/main.ts';
 import { BRIEFING_TICKS } from '../../src/game/session.ts';
 import { CANVAS_HEIGHT, CANVAS_WIDTH } from '../../src/game/theme.ts';
+import { Sound } from '../../src/game/sound.ts';
+import { FakeAudio } from './fake-audio.ts';
 import { fakeContext } from './fake-canvas.ts';
 
 /**
@@ -114,5 +116,67 @@ describe('boot', () => {
       window.history.replaceState(null, '', '/');
       delete (window as Window & { neuroTanksCapture?: CaptureHandle }).neuroTanksCapture;
     }
+  });
+
+  it('plugs in the sound, unlocked by the first key press or click, theme only in the menu', () => {
+    /** Every context the page creates. */
+    const made: FakeAudio[] = [];
+    /** A fake context class that records its instances. */
+    class PageAudio extends FakeAudio {
+      /** Record the instance. */
+      constructor() {
+        super();
+        made.push(this);
+      }
+    }
+    const audioWindow = window as Window & { AudioContext?: unknown };
+    audioWindow.AudioContext = PageAudio;
+    document.body.innerHTML = '<canvas id="game"></canvas>';
+    const rec = fakeContext();
+    vi.spyOn(gameCanvas(), 'getContext').mockReturnValue(rec.ctx);
+    const frames: FrameRequestCallback[] = [];
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => {
+      frames.push(callback);
+      return frames.length;
+    });
+    vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => undefined);
+    try {
+      const idle = boot(document);
+      idle?.stop();
+      window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyX' }));
+      expect(made).toHaveLength(0);
+
+      const game = boot(document);
+      expect(game?.session.sound).toBeInstanceOf(Sound);
+      window.dispatchEvent(new Event('pointerdown'));
+      expect(made).toHaveLength(1);
+      // Two engine drones plus the whole theme.
+      expect(made[0]?.oscillators().length).toBeGreaterThan(80);
+      frames.shift()?.(0);
+      game?.stop();
+
+      window.history.replaceState(null, '', '/?demo=2');
+      const demo = boot(document);
+      window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyX' }));
+      expect(made).toHaveLength(2);
+      expect(made[1]?.oscillators()).toHaveLength(2);
+      demo?.stop();
+    } finally {
+      delete audioWindow.AudioContext;
+      window.history.replaceState(null, '', '/');
+    }
+  });
+});
+
+describe('createAudio and storageOf', () => {
+  it('find no audio context in jsdom, and the storage unless reading it throws', () => {
+    expect(createAudio(window)).toBeNull();
+    expect(storageOf(window)).toBe(window.localStorage);
+    const locked = {
+      get localStorage(): Storage {
+        throw new Error('denied');
+      },
+    } as unknown as Window;
+    expect(storageOf(locked)).toBeNull();
   });
 });

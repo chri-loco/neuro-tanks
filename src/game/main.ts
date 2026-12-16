@@ -5,7 +5,8 @@
  * `index.html` calls {@link boot} with the page's `document`; the module itself has no side
  * effects, so tests import it and boot it on a jsdom page with a fake canvas context. With `?demo`
  * in the URL the game plays itself (`demo.ts`); with `&capture` too, no loop runs and the page
- * exposes `window.neuroTanksCapture` to advance it frame by frame.
+ * exposes `window.neuroTanksCapture` to advance it frame by frame. Sound (`sound.ts`) is plugged in
+ * outside capture mode and unlocked by the first key press or click, as browsers require.
  *
  * @packageDocumentation
  */
@@ -17,7 +18,38 @@ import type { CaptureHandle } from './demo.ts';
 import { Input } from './input.ts';
 import { startLoop } from './loop.ts';
 import { Session } from './session.ts';
+import { Sound } from './sound.ts';
+import type { StorageLike } from './sound.ts';
+import type { AudioLike } from './synth.ts';
 import { CANVAS_HEIGHT, CANVAS_WIDTH } from './theme.ts';
+
+/** A window that may have the Web Audio API. */
+type AudioWindow = Window & { AudioContext?: new () => AudioLike };
+
+/**
+ * A new audio context, if the browser has the Web Audio API.
+ *
+ * @param win - The window.
+ * @returns The context, or `null`.
+ */
+export function createAudio(win: Window): AudioLike | null {
+  const Context = (win as AudioWindow).AudioContext;
+  return Context === undefined ? null : new Context();
+}
+
+/**
+ * The page's `localStorage`, or `null` where reading it throws (some private modes).
+ *
+ * @param win - The window.
+ * @returns The storage, or `null`.
+ */
+export function storageOf(win: Window): StorageLike | null {
+  try {
+    return win.localStorage;
+  } catch {
+    return null;
+  }
+}
 
 /** A running game. */
 export interface Game {
@@ -66,12 +98,23 @@ export function boot(doc: Document): Game | null {
     session.render(ctx);
     return { session, stop: detach };
   }
+  const sound = new Sound(() => createAudio(win), storageOf(win));
+  session.sound = sound;
+  // A demo starts past the menu: no theme then.
+  sound.music(session.mode === 'menu');
+  /** First key press or click: audio may start now. */
+  const unlock = (): void => {
+    sound.unlock();
+  };
+  win.addEventListener('keydown', unlock);
+  win.addEventListener('pointerdown', unlock);
   const stopLoop = startLoop({
     tick: () => {
       session.tick();
     },
     render: () => {
       session.render(ctx);
+      sound.update();
     },
     requestFrame: (callback) => win.requestAnimationFrame(callback),
     cancelFrame: (handle) => {
@@ -83,6 +126,10 @@ export function boot(doc: Document): Game | null {
     stop: () => {
       stopLoop();
       detach();
+      win.removeEventListener('keydown', unlock);
+      win.removeEventListener('pointerdown', unlock);
+      sound.music(false);
+      sound.engines(null);
     },
   };
 }

@@ -121,8 +121,12 @@ export async function openInBrowser(root: string, query: string): Promise<Captur
   const base = (server.resolvedUrls as ResolvedServerUrls).local[0] as string;
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 1000, height: 700 } });
-  await page.goto(`${base}${query}`);
-  await page.waitForFunction('window.neuroTanksCapture !== undefined');
+  // Vite transforms the modules on the first load; under a loaded test run that can pass the
+  // default 30 s, so allow more.
+  await page.goto(`${base}${query}`, { timeout: PAGE_TIMEOUT_MS });
+  await page.waitForFunction('window.neuroTanksCapture !== undefined', undefined, {
+    timeout: PAGE_TIMEOUT_MS,
+  });
   return {
     advance: async (ticks, width) => {
       const shot = await page.evaluate<{
@@ -179,6 +183,9 @@ export interface GifOptions {
 }
 
 /** Defaults of the command line. */
+/** How long to wait for the game page to load and expose its capture handle. */
+export const PAGE_TIMEOUT_MS = 90_000;
+
 export const DEFAULT_GIF: GifOptions = {
   level: 3,
   enemies: 'hard',
