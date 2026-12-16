@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { rulePolicy } from '../../src/ai/policy.ts';
 import type { Level } from '../../src/engine/level.ts';
 import { IDLE } from '../../src/engine/types.ts';
-import type { Action, Tank } from '../../src/engine/types.ts';
+import type { Action, GameEvent, Tank, World } from '../../src/engine/types.ts';
 import type { Command, PlayerInput } from '../../src/game/input.ts';
 import {
   BRIEFING_TICKS,
@@ -13,6 +13,7 @@ import {
   Session,
   START_LIVES,
 } from '../../src/game/session.ts';
+import type { Jingle, SoundSink, UiCue } from '../../src/game/sound.ts';
 import { makeLevel, OPEN } from '../engine/fixtures.ts';
 import { fakeContext } from './fake-canvas.ts';
 
@@ -389,5 +390,130 @@ describe("a pilot in the player's seat", () => {
     session.start(0, 'hard');
     expect(session.opponents).toBe('hard');
     expect(session.menu.opponents).toBe(3);
+  });
+});
+
+describe('Session: sound', () => {
+  /** A sink that records what the session asks for. */
+  class RecordingSink implements SoundSink {
+    /** Whether muted. */
+    muted = false;
+    /** Every call, as `name:argument`. */
+    readonly calls: string[] = [];
+
+    /** Record a mute switch. */
+    toggleMute(): void {
+      this.muted = !this.muted;
+      this.calls.push('mute');
+    }
+
+    /**
+     * Record a menu cue.
+     *
+     * @param cue - Cue.
+     */
+    ui(cue: UiCue): void {
+      this.calls.push(`ui:${cue}`);
+    }
+
+    /**
+     * Record the theme wish.
+     *
+     * @param on - On.
+     */
+    music(on: boolean): void {
+      this.calls.push(`music:${String(on)}`);
+    }
+
+    /**
+     * Record a jingle.
+     *
+     * @param jingle - Jingle.
+     */
+    jingle(jingle: Jingle): void {
+      this.calls.push(`jingle:${jingle}`);
+    }
+
+    /**
+     * Record the events of a tick.
+     *
+     * @param _world - World.
+     * @param events - Events.
+     */
+    events(_world: World, events: readonly GameEvent[]): void {
+      this.calls.push(`events:${String(events.length)}`);
+    }
+
+    /**
+     * Record an engine update.
+     *
+     * @param world - World or `null`.
+     */
+    engines(world: World | null): void {
+      this.calls.push(world === null ? 'engines:off' : 'engines');
+    }
+  }
+
+  /**
+   * A session with a recording sink.
+   *
+   * @returns Session, input and sink.
+   */
+  function withSink(): { session: Session; input: ScriptedInput; sink: RecordingSink } {
+    const { session, input } = setup();
+    const sink = new RecordingSink();
+    session.sound = sink;
+    return { session, input, sink };
+  }
+
+  it('blips through the menu, confirms the start and stops the theme for the briefing', () => {
+    const { session, input, sink } = withSink();
+    input.queued.push('down', 'right', 'up', 'pause');
+    run(session, input, 1);
+    expect(sink.calls).toEqual(['ui:move', 'ui:move', 'ui:move']);
+    sink.calls.length = 0;
+    run(session, input, 1, 'confirm');
+    expect(sink.calls).toEqual(['ui:confirm', 'music:false', 'engines:off']);
+  });
+
+  it('runs the engines and the event sounds every tick of play, and silences them on pause', () => {
+    const { session, input, sink } = withSink();
+    run(session, input, 1, 'confirm');
+    run(session, input, BRIEFING_TICKS);
+    sink.calls.length = 0;
+    run(session, input, 2);
+    expect(sink.calls.filter((c) => c === 'engines')).toHaveLength(2);
+    expect(sink.calls.filter((c) => c.startsWith('events:'))).toHaveLength(2);
+    run(session, input, 1, 'pause');
+    expect(sink.calls.slice(-2)).toEqual(['music:false', 'engines:off']);
+  });
+
+  it('plays the jingle of each ending and the theme back in the menu', () => {
+    const { session, input, sink } = withSink();
+    run(session, input, 1, 'confirm');
+    run(session, input, BRIEFING_TICKS);
+    wipe(session, false);
+    run(session, input, 1);
+    expect(sink.calls).toContain('jingle:cleared');
+    run(session, input, RESULT_TICKS + BRIEFING_TICKS);
+    wipe(session, true);
+    run(session, input, 1);
+    expect(sink.calls).toContain('jingle:defeated');
+    session.lives = 0;
+    run(session, input, RESULT_TICKS);
+    expect(sink.calls).toContain('jingle:gameover');
+    run(session, input, 1, 'quit');
+    expect(sink.calls.at(-2)).toBe('music:true');
+  });
+
+  it('switches the sound with M from any screen, and the HUD offers to switch it back', () => {
+    const { session, input, sink } = withSink();
+    run(session, input, 1, 'mute');
+    expect(sink.calls).toEqual(['mute']);
+    run(session, input, 1, 'confirm');
+    run(session, input, BRIEFING_TICKS);
+    expect(drawn(session).some((t) => t.endsWith('M sound on'))).toBe(true);
+    run(session, input, 1, 'mute');
+    expect(drawn(session).some((t) => t.endsWith('M mute'))).toBe(true);
   });
 });

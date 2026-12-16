@@ -18,7 +18,7 @@ import { toWorld } from './view.ts';
 import type { View } from './view.ts';
 
 /** A discrete interface command. */
-export type Command = 'up' | 'down' | 'left' | 'right' | 'confirm' | 'pause' | 'quit';
+export type Command = 'up' | 'down' | 'left' | 'right' | 'confirm' | 'pause' | 'quit' | 'mute';
 
 /** Key code → command. */
 export const KEY_COMMANDS: Readonly<Record<string, Command>> = {
@@ -34,6 +34,7 @@ export const KEY_COMMANDS: Readonly<Record<string, Command>> = {
   Escape: 'pause',
   KeyP: 'pause',
   KeyQ: 'quit',
+  KeyM: 'mute',
 };
 
 /** Keys whose browser default (scrolling) is suppressed while the game has focus. */

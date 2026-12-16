@@ -27,7 +27,7 @@ The demo plays a 12-level campaign. By default the enemies are rule bots in four
 and lays mines. Like the networks, they only know what they can see, and they hold fire when an
 ally is in the way. In the menu, **Enemies** swaps them for the evolved networks at three
 difficulties (Easy, Medium, Hard). Controls: WASD to drive, the mouse to aim, click to fire, Space
-for a mine, P to pause.
+for a mine, P to pause, M to mute. Sound and music are synthesized in the browser, no audio files.
 
 | Problem                             | What neuro-tanks does                                                                                                                        |
 | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |

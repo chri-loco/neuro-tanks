@@ -5,6 +5,15 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 
 ## [Unreleased]
 
+### Added
+
+- M6 sound: every sound synthesized in the browser with the Web Audio API, no audio files.
+  An original title theme in the menu (from the first key press or click), menu clicks, the
+  player's engine following its speed and a drone for moving enemies, shots, bounces, bullet
+  clashes, mines (placed, armed, exploding), tanks destroyed, and jingles for a cleared level,
+  the campaign won, a defeat and game over. M mutes from any screen and is remembered
+  (`src/game/synth.ts`, `src/game/music.ts`, `src/game/sound.ts`).
+
 ### Fixed
 
 - Demo mode: the rule bot kept driving the player's tank after returning to the menu. Reaching

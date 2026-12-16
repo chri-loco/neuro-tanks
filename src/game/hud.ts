@@ -27,6 +27,8 @@ export interface HudInfo {
   readonly lives: number;
   /** Whether a rule bot drives the player's tank (the demo); the controls hint says so. */
   readonly demo?: boolean;
+  /** Whether the sound is off; the controls hint offers M to switch it. */
+  readonly muted?: boolean;
 }
 
 /** A line of overlay text and its colour. */
@@ -92,7 +94,12 @@ export function drawHud(ctx: CanvasRenderingContext2D, world: World, info: HudIn
     ctx.fillText('DEMO · a rule bot drives your tank · Q menu, then play', CANVAS_WIDTH - 12, y);
   } else {
     ctx.fillStyle = PALETTE.muted;
-    ctx.fillText('WASD move · mouse aim · click fire · space mine · P pause', CANVAS_WIDTH - 12, y);
+    const sound = info.muted === true ? 'M sound on' : 'M mute';
+    ctx.fillText(
+      `WASD move · mouse aim · click fire · space mine · P pause · ${sound}`,
+      CANVAS_WIDTH - 12,
+      y,
+    );
   }
 }
 

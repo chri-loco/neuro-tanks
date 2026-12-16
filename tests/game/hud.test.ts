@@ -40,6 +40,18 @@ describe('drawHud', () => {
     expect(bar?.args[2]).toBe(40);
   });
 
+  it('offers M to mute, or to switch the sound back on', () => {
+    const world = makeWorld(MIXED);
+    const on = fakeContext();
+    drawHud(on.ctx, world, { level: 1, levels: 1, name: 'X', lives: 1 });
+    expect(on.texts().at(-1)).toBe(
+      'WASD move · mouse aim · click fire · space mine · P pause · M mute',
+    );
+    const off = fakeContext();
+    drawHud(off.ctx, world, { level: 1, levels: 1, name: 'X', lives: 1, muted: true });
+    expect(off.texts().at(-1)?.endsWith('M sound on')).toBe(true);
+  });
+
   it('replaces the controls hint with a demo notice when a rule bot drives', () => {
     const world = makeWorld(MIXED);
     const rec = fakeContext();

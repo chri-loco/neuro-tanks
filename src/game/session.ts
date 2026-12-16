@@ -34,6 +34,8 @@ import type { MenuState } from './menu.ts';
 import { enemyController, isNeural, OPPONENT_LABELS, OPPONENT_MODES } from './opponents.ts';
 import type { OpponentMode } from './opponents.ts';
 import { drawWorld } from './render.ts';
+import { SILENT } from './sound.ts';
+import type { Jingle, SoundSink } from './sound.ts';
 import { CANVAS_HEIGHT, CANVAS_WIDTH, KIND_LABELS, PALETTE } from './theme.ts';
 import { applyView, fitView, IDENTITY_VIEW } from './view.ts';
 import type { View } from './view.ts';
@@ -50,6 +52,17 @@ export const BRIEFING_TICKS = 150;
 export const RESULT_TICKS = 150;
 /** Ticks before a banner can be skipped (so a held click does not skip it by accident). */
 export const MIN_SKIP_TICKS = 20;
+
+/** The jingle each mode starts with, if any. */
+const JINGLES: Partial<Record<Mode, Jingle>> = {
+  cleared: 'cleared',
+  victory: 'victory',
+  defeated: 'defeated',
+  gameover: 'gameover',
+};
+
+/** Menu commands that move the selection or change a value (a blip each). */
+const MENU_MOVES: ReadonlySet<Command> = new Set<Command>(['up', 'down', 'left', 'right']);
 
 /**
  * "2 × Sentry, 1 × Rover": the enemy roster of a level.
@@ -92,6 +105,8 @@ export class Session {
   view: View = IDENTITY_VIEW;
   /** Visual effects. */
   readonly effects = new Effects();
+  /** Where sounds go: {@link SILENT} until the page plugs in the real sound. */
+  sound: SoundSink = SILENT;
   /** The campaign. */
   private readonly levels: readonly Level[];
   /** Where commands and the human's actions come from. */
@@ -129,7 +144,8 @@ export class Session {
 
   /**
    * Switch mode and reset the mode timer. Reaching the menu ends the demo: the pilot leaves the
-   * player's seat, so the next run is the human's.
+   * player's seat, so the next run is the human's. The sound follows: the theme plays only in
+   * the menu, the engines only in play, and the end of a level or a run has its jingle.
    *
    * @param mode - The new mode.
    */
@@ -139,6 +155,14 @@ export class Session {
     }
     this.mode = mode;
     this.modeTicks = 0;
+    this.sound.music(mode === 'menu');
+    if (mode !== 'playing') {
+      this.sound.engines(null);
+    }
+    const jingle = JINGLES[mode];
+    if (jingle !== undefined) {
+      this.sound.jingle(jingle);
+    }
   }
 
   /**
@@ -182,6 +206,9 @@ export class Session {
   tick(): void {
     const commands = this.input.takeCommands();
     this.modeTicks += 1;
+    if (commands.includes('mute')) {
+      this.sound.toggleMute();
+    }
     if (this.demo && commands.includes('quit')) {
       // Q leaves the demo from any screen; the menu hands the tank to the human.
       this.enter('menu');
@@ -266,8 +293,12 @@ export class Session {
   private tickMenu(commands: readonly Command[]): void {
     for (const command of commands) {
       const { state, start } = updateMenu(this.menu, command, this.levels.length);
+      if (MENU_MOVES.has(command)) {
+        this.sound.ui('move');
+      }
       this.menu = state;
       if (start !== null) {
+        this.sound.ui('confirm');
         this.start(start, this.opponents);
         return;
       }
@@ -288,6 +319,8 @@ export class Session {
     const world = this.world as World;
     step(world, collectActions(world, this.controllers));
     this.effects.ingest(world, world.events);
+    this.sound.events(world, world.events);
+    this.sound.engines(world);
     const status = matchStatus(world);
     if (!status.over) {
       return;
@@ -324,6 +357,7 @@ export class Session {
       name: this.level.name,
       lives: this.lives,
       demo: this.demo,
+      muted: this.sound.muted,
     });
     const overlay = this.overlay(world);
     if (overlay !== null) {

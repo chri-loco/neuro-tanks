@@ -31,6 +31,7 @@ describe('commands', () => {
     expect(KEY_COMMANDS['KeyW']).toBe(KEY_COMMANDS['ArrowUp']);
     expect(KEY_COMMANDS['KeyD']).toBe('right');
     expect(KEY_COMMANDS['Space']).toBeUndefined();
+    expect(KEY_COMMANDS['KeyM']).toBe('mute');
   });
 
   it('turns a click into a confirm, once per press', () => {

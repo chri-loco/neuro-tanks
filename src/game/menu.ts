@@ -78,6 +78,7 @@ export function updateMenu(state: MenuState, command: Command, levels: number): 
       return { state, start: MENU_ENTRIES[state.selected] === 'level' ? state.level : 0 };
     case 'pause':
     case 'quit':
+    case 'mute':
       return { state, start: null };
   }
 }
@@ -142,7 +143,7 @@ export function drawMenu(
   ctx.font = font(16);
   ctx.fillStyle = PALETTE.muted;
   const help = [
-    'W/S or arrows choose · A/D change level or enemies · Enter or click starts',
+    'W/S or arrows choose · A/D change level or enemies · Enter or click starts · M mutes',
     'In the arena: WASD drive · mouse aims · click fires · Space drops a mine · P pauses',
     'Bullets bounce off walls and hit everyone, you included. Mines arm after a second.',
   ];
